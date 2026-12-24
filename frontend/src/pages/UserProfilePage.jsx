@@ -182,15 +182,13 @@ export default function UserProfilePage() {
 
       <header className="sticky top-0 z-20 border-b border-white/5 bg-[#0d1117]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f97316]">
-              <span className="text-[10px] font-black text-white">C</span>
-            </div>
-            <span className="text-sm font-black uppercase tracking-[0.15em] text-white">
+          <Link to="/" aria-label="CricTrack live scores" className="flex items-center gap-2">
+            <img alt="" className="h-7 w-7" src="/ball.svg" />
+            <span className="hidden min-[440px]:inline text-sm font-black uppercase tracking-[0.15em] text-white">
               CricTrack
             </span>
           </Link>
-          <span className="text-[11px] font-black uppercase tracking-[0.18em] text-[#f97316]">
+          <span className="hidden sm:inline text-[11px] font-black uppercase tracking-[0.18em] text-[#f97316]">
             Profile
           </span>
           <div className="flex items-center gap-2">

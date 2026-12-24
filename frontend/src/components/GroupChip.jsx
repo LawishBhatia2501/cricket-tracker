@@ -42,9 +42,9 @@ export default function GroupChip() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex items-center gap-1.5 rounded-xl border border-[#f97316]/30 bg-[#f97316]/8 px-2.5 py-1.5 transition-all hover:border-[#f97316]/50 hover:bg-[#f97316]/15 max-w-[140px]"
+        className="flex items-center gap-1.5 rounded-xl border border-[#f97316]/30 bg-[#f97316]/8 px-2.5 py-1.5 transition-all hover:border-[#f97316]/50 hover:bg-[#f97316]/15 max-w-[106px] sm:max-w-[140px]"
       >
-        <span className="text-[9px] font-black uppercase tracking-widest text-[#f97316]/60">
+        <span className="hidden sm:inline text-[9px] font-black uppercase tracking-widest text-[#f97316]">
           GRP
         </span>
         <span className="truncate text-[11px] font-black uppercase tracking-wide text-white max-w-[80px]">
@@ -56,7 +56,7 @@ export default function GroupChip() {
       </button>
 
       {open && (
-        <div className="absolute right-0 top-full z-50 mt-1.5 w-52 overflow-hidden rounded-xl border border-white/10 bg-[#0d1117] shadow-2xl shadow-black/70">
+        <div className="absolute right-0 top-full z-50 mt-1.5 w-48 sm:w-52 overflow-hidden rounded-xl border border-white/10 bg-[#0d1117] shadow-2xl shadow-black/70">
           {groups.length === 0 ? (
             <div className="px-4 py-3 text-xs text-slate-500">
               No groups yet.{" "}

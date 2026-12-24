@@ -63,5 +63,15 @@ test("mobile scorer can start, reload, select the chase lineup and finish", asyn
   await expect(page.getByText("West won by 2 wickets")).toBeVisible();
   await expect(page.getByText("Alex 0/6")).toBeVisible();
   await page.getByText("Top Performers", { exact: true }).click();
+  await page.goto("/players");
+  const batter = page.getByRole("row").filter({ hasText: "Dev" }).first();
+  await expect(batter).toBeVisible();
+  await expect(
+    batter.getByRole("cell", { name: "-", exact: true }).first(),
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: /Back/ })).toBeInViewport();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
   expect(failures).toEqual([]);
 });

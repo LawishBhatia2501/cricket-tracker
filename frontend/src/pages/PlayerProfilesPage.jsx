@@ -40,33 +40,12 @@ function formatNum(value, digits = 2) {
   return value.toFixed(digits);
 }
 
-function battingAverage(_, computedBatting) {
-  if (Number.isFinite(Number(computedBatting?.average))) {
-    return formatNum(Number(computedBatting.average), 2);
-  }
-  return "-";
-}
-
-function strikeRate(_, computedBatting) {
-  if (Number.isFinite(Number(computedBatting?.strikeRate))) {
-    return formatNum(Number(computedBatting.strikeRate), 2);
-  }
-  return "-";
-}
-
-function bowlingAverage(_, computedBowling) {
-  if (Number.isFinite(Number(computedBowling?.average))) {
-    return formatNum(Number(computedBowling.average), 2);
-  }
-  return "-";
-}
-
-function economyRate(_, computedBowling) {
-  if (Number.isFinite(Number(computedBowling?.economy))) {
-    return formatNum(Number(computedBowling.economy), 2);
-  }
-  return "-";
-}
+// A not-out batter has no average yet. A bowler can have a genuine
+// zero economy, which needs to rank ahead of more expensive spells.
+const battingAverage = (_, stats) => formatNum(stats?.average);
+const strikeRate = (_, stats) => formatNum(stats?.strikeRate);
+const bowlingAverage = (_, stats) => formatNum(stats?.average);
+const economyRate = (_, stats) => formatNum(stats?.economy);
 
 /* ─── Avatar ─────────────────────────────────────────────────────────────────── */
 function PlayerAvatar({ player, size = "md", ring = false }) {
@@ -112,7 +91,7 @@ function StatPill({ label, value, highlight }) {
       >
         {value}
       </span>
-      <span className="mt-0.5 text-[9px] font-black uppercase tracking-widest text-slate-600">
+      <span className="mt-0.5 text-[9px] font-black uppercase tracking-widest text-slate-400">
         {label}
       </span>
     </div>
@@ -193,7 +172,7 @@ function PlayerDetailCard({
         >
           ←
         </button>
-        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-600">
+        <span className="text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">
           Tap card to flip
         </span>
         <button
@@ -236,7 +215,7 @@ function PlayerDetailCard({
                   </div>
                   {/* Flip hint */}
                   <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full border border-white/8 bg-white/5 px-2 py-0.5">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-600">
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
                       flip →
                     </span>
                   </div>
@@ -303,7 +282,7 @@ function PlayerDetailCard({
                     </p>
                   </div>
                   <div className="absolute top-3 right-3 flex items-center gap-1 rounded-full border border-white/8 bg-white/5 px-2 py-0.5">
-                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-600">
+                    <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
                       flip →
                     </span>
                   </div>
@@ -352,7 +331,7 @@ function PlayerDetailCard({
 
       <div className="relative z-10 mt-5 flex items-center gap-3">
         <div className="h-px w-10 bg-white/8" />
-        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-700">
+        <span className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
           swipe left / right to browse
         </span>
         <div className="h-px w-10 bg-white/8" />
@@ -410,7 +389,7 @@ function PlayerRow({ player, onClick, index }) {
         {economyRate(bowling, player.computedStats?.bowling)}
       </td>
       <td className="py-3 pr-4 text-right">
-        <span className="text-[10px] font-black uppercase tracking-widest text-slate-700 group-hover:text-[#f97316] transition-colors">
+        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400 group-hover:text-[#f97316] transition-colors">
           View →
         </span>
       </td>
@@ -514,7 +493,7 @@ export default function PlayerProfilesPage() {
       case "innings":
         return asNumber(battingData.innings);
       case "average":
-        return asNumber(computedBatting.average);
+        return computedBatting.average ?? -1;
       case "fours":
         return asNumber(battingData.fours);
       case "sixes":
@@ -526,7 +505,7 @@ export default function PlayerProfilesPage() {
       case "thirties":
         return asNumber(battingData.thirties);
       case "strikeRate":
-        return asNumber(computedBatting.strikeRate);
+        return computedBatting.strikeRate ?? -1;
       case "runs":
       default:
         return asNumber(battingData.runs);
@@ -538,8 +517,7 @@ export default function PlayerProfilesPage() {
     const computedBowling = player.computedStats?.bowling || {};
     switch (filterBy) {
       case "economy": {
-        const economy = asNumber(computedBowling.economy);
-        return economy > 0 ? economy : Number.MAX_SAFE_INTEGER;
+        return computedBowling.economy ?? Number.MAX_SAFE_INTEGER;
       }
       case "overs":
         return asNumber(bowlingData.overs);
@@ -550,7 +528,7 @@ export default function PlayerProfilesPage() {
       case "matches":
         return asNumber(bowlingData.matches);
       case "average":
-        return asNumber(computedBowling.average);
+        return computedBowling.average ?? Number.MAX_SAFE_INTEGER;
       case "threeWickets":
         return asNumber(bowlingData.threeWickets);
       case "fourWickets":
@@ -577,7 +555,7 @@ export default function PlayerProfilesPage() {
     () => {
       if (activeTab !== "bowling") return [];
       return [...filteredPlayers].sort((a, b) => {
-        if (filterBy === "economy") {
+        if (filterBy === "economy" || filterBy === "average") {
           return bowlingSortValue(a) - bowlingSortValue(b);
         }
         return bowlingSortValue(b) - bowlingSortValue(a);
@@ -617,15 +595,13 @@ export default function PlayerProfilesPage() {
       {/* ══ STICKY HEADER ══ */}
       <header className="sticky top-0 z-20 border-b border-white/5 bg-[#0d1117]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link to="/" className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-full bg-[#f97316]">
-              <span className="text-[10px] font-black text-white">C</span>
-            </div>
-            <span className="text-sm font-black uppercase tracking-[0.15em] text-white">
+          <Link to="/" aria-label="CricTrack live scores" className="flex items-center gap-2">
+            <img alt="" className="h-7 w-7" src="/ball.svg" />
+            <span className="hidden min-[440px]:inline text-sm font-black uppercase tracking-[0.15em] text-white">
               CricTrack
             </span>
           </Link>
-          <span className="text-[11px] font-black uppercase tracking-widest text-[#f97316]">
+          <span className="hidden sm:inline text-[11px] font-black uppercase tracking-widest text-[#f97316]">
             Dugout
           </span>
           <div className="flex items-center gap-2">
@@ -633,8 +609,8 @@ export default function PlayerProfilesPage() {
             <GroupChip />
             <button
               type="button"
-              onClick={() => navigate("/")}
-              className="btn-tap text-[11px] font-medium text-slate-600 hover:text-slate-300 transition-colors"
+              onClick={() => navigate("/view")}
+              className="btn-tap text-[11px] font-medium text-slate-400 hover:text-slate-200 transition-colors"
             >
               ← Back
             </button>
@@ -671,7 +647,7 @@ export default function PlayerProfilesPage() {
         <div className="mb-5 flex flex-wrap items-center gap-3">
           {/* Search */}
           <div className="relative flex-1 min-w-[160px]">
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-700 text-xs">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">
               🔍
             </span>
             <input
@@ -707,7 +683,7 @@ export default function PlayerProfilesPage() {
           </div>
 
           <div className="flex items-center gap-2 rounded-xl border border-white/8 bg-white/4 px-3 py-2">
-            <span className="text-[10px] font-black uppercase tracking-widest text-slate-600">
+            <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
               Filter by
             </span>
             <select
@@ -744,7 +720,7 @@ export default function PlayerProfilesPage() {
         {!loading && !error && !activeGroupId && (
           <div className="flex flex-col items-center gap-3 py-20 text-center">
             <span className="text-4xl">🏏</span>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-400">
               No active group selected.{" "}
               <Link to="/groups" className="text-[#f97316] underline">
                 Join or create a group
@@ -757,7 +733,7 @@ export default function PlayerProfilesPage() {
         {!loading && !error && activeGroupId && sortedPlayers.length === 0 && (
           <div className="flex flex-col items-center gap-3 py-20 text-center">
             <span className="text-4xl">🏏</span>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-400">
               No players in{" "}
               <span className="font-bold text-slate-400">
                 {activeGroupName || "this group"}
@@ -772,12 +748,12 @@ export default function PlayerProfilesPage() {
           <div className="rounded-2xl border border-white/8 bg-slate-900/50 overflow-hidden">
             {/* Hint */}
             <div className="border-b border-white/5 px-4 py-2.5 flex items-center justify-between">
-              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-600">
+              <p className="text-[10px] font-black uppercase tracking-[0.18em] text-slate-400">
                 Sorted by {currentFilterLabel.toLowerCase()} ·{" "}
                 {displayList.length} players
               </p>
-              <span className="text-[10px] text-slate-700">
-                Click a player to view full card
+              <span className="text-[10px] text-slate-400">
+                Select a player for details
               </span>
             </div>
 
@@ -785,76 +761,76 @@ export default function PlayerProfilesPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-white/6">
-                    <th className="py-2.5 pl-4 pr-3 text-left text-[10px] font-black uppercase tracking-widest text-slate-600">
+                    <th className="py-2.5 pl-4 pr-3 text-left text-[10px] font-black uppercase tracking-widest text-slate-400">
                       Player
                     </th>
                     {activeTab === "batting" ? (
                       <>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Mat
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Inns
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Runs
                         </th>
                         <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-[#f97316]/60">
                           Avg
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           SR
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           4s
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           6s
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           30s
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           50s
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           100s
                         </th>
-                        <th className="py-2.5 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-700"></th>
+                        <th className="py-2.5 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-400"></th>
                       </>
                     ) : (
                       <>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Mat
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Overs
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Balls
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Econ
                         </th>
                         <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-[#f97316]/60">
                           Wkts
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Avg
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           Runs
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           3fers
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           4fers
                         </th>
-                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-600">
+                        <th className="py-2.5 pr-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">
                           5fers
                         </th>
-                        <th className="py-2.5 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-700"></th>
+                        <th className="py-2.5 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-400"></th>
                       </>
                     )}
                   </tr>
@@ -874,7 +850,7 @@ export default function PlayerProfilesPage() {
                         >
                           <td className="py-3 pl-4 pr-3">
                             <div className="flex items-center gap-2.5">
-                              <span className="score-num w-5 text-right text-[11px] font-bold text-slate-700">
+                              <span className="score-num w-5 text-right text-[11px] font-bold text-slate-400">
                                 {i + 1}
                               </span>
                               <PlayerAvatar player={player} size="sm" />
@@ -913,7 +889,7 @@ export default function PlayerProfilesPage() {
                           <td className="py-3 pr-3 text-right tabular-nums text-slate-400">
                             {b.hundreds || 0}
                           </td>
-                          <td className="py-3 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-700 group-hover:text-[#f97316] transition-colors">
+                          <td className="py-3 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-400 group-hover:text-[#f97316] transition-colors">
                             →
                           </td>
                         </tr>
@@ -931,7 +907,7 @@ export default function PlayerProfilesPage() {
                         >
                           <td className="py-3 pl-4 pr-3">
                             <div className="flex items-center gap-2.5">
-                              <span className="score-num w-5 text-right text-[11px] font-bold text-slate-700">
+                              <span className="score-num w-5 text-right text-[11px] font-bold text-slate-400">
                                 {i + 1}
                               </span>
                               <PlayerAvatar player={player} size="sm" />
@@ -970,7 +946,7 @@ export default function PlayerProfilesPage() {
                           <td className="py-3 pr-3 text-right tabular-nums text-slate-400">
                             {bow.fiveWickets || 0}
                           </td>
-                          <td className="py-3 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-700 group-hover:text-[#f97316] transition-colors">
+                          <td className="py-3 pr-4 text-right text-[10px] font-black uppercase tracking-widest text-slate-400 group-hover:text-[#f97316] transition-colors">
                             →
                           </td>
                         </tr>
@@ -990,7 +966,7 @@ export default function PlayerProfilesPage() {
           displayList.length === 0 && (
             <div className="flex flex-col items-center gap-3 py-16 text-center">
               <span className="text-3xl">🔍</span>
-              <p className="text-sm text-slate-600">
+              <p className="text-sm text-slate-400">
                 No players match this filter
               </p>
             </div>

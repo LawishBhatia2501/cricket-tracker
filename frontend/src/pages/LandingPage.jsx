@@ -335,7 +335,7 @@ export default function LandingPage() {
     {
       num: "03",
       title: "Score live — everyone watches",
-      desc: "Every ball updates instantly on every device. Open the scoreboard link on any phone. No refresh, no lag.",
+      desc: "Follow your group's match from any phone. The scoreboard checks for new deliveries every five seconds.",
     },
   ];
 
@@ -733,7 +733,7 @@ export default function LandingPage() {
             🏏 Start Playing
           </button>
           <button
-            onClick={() => navigate("/login?demo=1")}
+            onClick={() => navigate("/")}
             style={{
               all: "unset",
               cursor: "pointer",
@@ -758,7 +758,7 @@ export default function LandingPage() {
               e.currentTarget.style.transform = "none";
             }}
           >
-            Try Demo
+            Live scores
           </button>
         </div>
 
@@ -1114,7 +1114,7 @@ export default function LandingPage() {
             Start Playing →
           </button>
           <button
-            onClick={() => navigate("/login?demo=1")}
+            onClick={() => navigate("/")}
             style={{
               all: "unset",
               cursor: "pointer",
@@ -1139,7 +1139,7 @@ export default function LandingPage() {
               e.currentTarget.style.transform = "none";
             }}
           >
-            🎮 Try Demo
+            Live scores
           </button>
         </div>
       </section>

@@ -184,6 +184,7 @@ function emitMatchState(target, match) {
 
   target.emit("matchState", {
     _id: m._id,
+    updatedAt: m.updatedAt,
     groupId: m.groupId,
     team1Name,
     team2Name,
@@ -246,6 +247,7 @@ function emitMatchState(target, match) {
     timeline: recentTimeline,
     timelineLength: fullTimeline.length,
 
+    resultMessage: m.result?.message || "",
     result: m.result || {},
     statsApplied: m.statsApplied,
   });
@@ -318,7 +320,7 @@ function buildFirstInningsSummary(match) {
   const bowlingTeamName = battingTeam === "team1" ? team2Name : team1Name;
   const timeline = match.timeline || [];
 
-  const dismissalOrder = {};
+  const dismissalOrder = Object.create(null);
   timeline.forEach((ball, index) => {
     if (ball.isWicket && ball.batterDismissed) {
       dismissalOrder[ball.batterDismissed] = index;
@@ -345,7 +347,7 @@ function buildFirstInningsSummary(match) {
     .sort((a, b) => a.dismissalOrder - b.dismissalOrder);
 
   // Build bowling rows from the current innings timeline
-  const bowlingMap = {};
+  const bowlingMap = Object.create(null);
   timeline.forEach((ball) => {
     const bowler = ball.bowler;
     if (!bowler) return;
@@ -1745,6 +1747,8 @@ function setupSockets(io) {
           const originalNonStriker = match.current.nonStriker?.name;
 
           const entry = {
+            overNumber: Math.floor(match.current.ballsBowled / 6),
+            ballInOver: match.current.ballsBowled % 6 + 1,
             runsOffBat: Number(runs) || 0,
             extraType: normalizedExtraType,
             extraRuns: Number(extraRuns) || 0,
@@ -1800,6 +1804,7 @@ function setupSockets(io) {
                 (p) => p.name === match.current.bowler.name,
               );
             if (bowlerPs) {
+              bowlerPs.didBowl = true;
               if (!bowlerPs.bowling) bowlerPs.bowling = {};
               if (isValidBall)
                 bowlerPs.bowling.balls = (bowlerPs.bowling.balls || 0) + 1;
@@ -2035,6 +2040,7 @@ function setupSockets(io) {
                 (p) => p.name === match.current.bowler.name,
               );
             if (bowlerPs) {
+              bowlerPs.didBowl = true;
               if (!bowlerPs.bowling) bowlerPs.bowling = {};
               if (isValidBall)
                 bowlerPs.bowling.balls = (bowlerPs.bowling.balls || 0) + 1;
@@ -2238,6 +2244,7 @@ function setupSockets(io) {
                   .map((ps) => ({
                     name: ps.name,
                     team: ps.team,
+                    didBat: ps.didBat,
                     runs: ps.batting?.runs || 0,
                     balls: ps.batting?.balls || 0,
                     fours: ps.batting?.fours || 0,
@@ -2269,7 +2276,8 @@ function setupSockets(io) {
           match.playerStats.forEach((ps) => {
             ps.isOut = false;
             ps.didBat = false;
-            ps.didBowl = false;
+            const keepBowling = match.current.inningsNumber === 2 && ps.team === match.current.battingTeam;
+            if (!keepBowling) ps.didBowl = false;
             ps.batting = {
               runs: 0,
               balls: 0,
@@ -2277,7 +2285,7 @@ function setupSockets(io) {
               sixes: 0,
               dismissalType: "",
             };
-            ps.bowling = {
+            if (!keepBowling) ps.bowling = {
               overs: 0,
               balls: 0,
               runs: 0,
@@ -2354,6 +2362,7 @@ function setupSockets(io) {
             const player = match.playerStats.find(p => p.name === name);
             match.current[role] = { name, playerId: player?.playerId || null };
             if (player && role !== "bowler") player.didBat = true;
+            if (player && role === "bowler") player.didBowl = true;
           }
           match.current.nextBatterFor = null;
           match.current.overBreakPending = false;
@@ -2368,6 +2377,7 @@ function setupSockets(io) {
               ps.batting.balls = snap.balls;
               ps.batting.fours = snap.fours;
               ps.batting.sixes = snap.sixes;
+              ps.didBat = snap.didBat;
               ps.isOut = snap.isOut;
               ps.batting.dismissalType = snap.dismissalType;
             }

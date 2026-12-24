@@ -348,7 +348,7 @@ const getMatch = async (req, res) => {
       return res.status(404).json({ success: false, message: "Match not found" });
     }
     if (!await ensureUserIsGroupMember(match.groupId, req.user._id)) return res.status(403).json({success:false,message:"Join this group first"});
-    res.status(200).json({ success: true, match: mapMatchSummary(match) });
+    res.status(200).json({ success: true, match: {...mapMatchSummary(match),timeline:match.timeline} });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

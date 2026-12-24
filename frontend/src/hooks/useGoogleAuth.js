@@ -29,7 +29,7 @@ export function useGoogleAuth(redirectTo = "/view") {
 
   const initGoogleButton = useCallback(
     (buttonElementId) => {
-      if (!window.google) return;
+      if (!import.meta.env.VITE_GOOGLE_CLIENT_ID) return;
 
       const render = () => {
         if (!window.google) return;
@@ -54,7 +54,13 @@ export function useGoogleAuth(redirectTo = "/view") {
         });
       };
 
-      render();
+      if (window.google) render();
+      else {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.onload = render;
+        document.head.appendChild(script);
+      }
     },
     [handleCredentialResponse],
   );

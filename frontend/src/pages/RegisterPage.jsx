@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import {useAuth} from "../context/AuthContext";
 import { registerUser } from "../services/api";
 import { useGoogleAuth } from "../hooks/useGoogleAuth";
 
 export default function RegisterPage() {
   const navigate = useNavigate();
+  const {state}=useLocation();
+  const {login} = useAuth();
   const { initGoogleButton } = useGoogleAuth("/view");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -34,7 +37,11 @@ export default function RegisterPage() {
         password,
       });
 
-      // Don't log in yet - user needs to verify email first
+      if (response.token) {
+        login(response.token, response.user);
+        navigate(state?.from?.pathname || "/view", {replace:true});
+        return;
+      }
       navigate("/verify-email", {
         state: { email: email.trim().toLowerCase() },
         replace: true,
@@ -223,14 +230,14 @@ export default function RegisterPage() {
               {submitting ? "Creating account..." : "Register"}
             </button>
 
-            <div className="mt-4">
+            {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="mt-4">
               <div className="mb-4 flex items-center gap-3">
                 <div className="h-px flex-1 bg-white/8" />
                 <span className="text-xs text-slate-600">or</span>
                 <div className="h-px flex-1 bg-white/8" />
               </div>
               <div id="google-register-btn" className="w-full" />
-            </div>
+            </div>}
           </form>
 
           <p className="mt-5 text-center text-sm text-slate-400">

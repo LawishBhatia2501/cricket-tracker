@@ -13,6 +13,7 @@ import {
 import usePageCache from "../hooks/usePageCache";
 
 const NAV_ITEMS = [
+  { path: "/", emoji: "📡", label: "Live" },
   { path: "/view", emoji: "👀", label: "Home" },
   { path: "/umpire", emoji: "✋", label: "Umpire" },
   { path: "/players", emoji: "🏏", label: "Dugout" },
@@ -33,7 +34,7 @@ export default function BottomNav() {
   const dugoutCache = usePageCache("dugout_" + activeGroupId);
 
   const prefetch = async (path) => {
-    if (path === "/players" && !activeGroupId) return;
+    if ((path === "/view" || path === "/players") && !activeGroupId) return;
 
     if (prefetchedRef.current[path]) return;
     prefetchedRef.current[path] = true;
@@ -129,13 +130,13 @@ export default function BottomNav() {
                 className={`flex flex-1 flex-col items-center justify-center gap-0.5 py-2.5 transition-all active:scale-95 ${
                   isActive
                     ? "text-[#f97316]"
-                    : "text-slate-600 hover:text-slate-400"
+                    : "text-slate-400 hover:text-slate-400"
                 }`}
               >
                 <span className="text-lg leading-none">{emoji}</span>
                 <span
                   className={`text-[9px] font-black uppercase tracking-widest ${
-                    isActive ? "text-[#f97316]" : "text-slate-700"
+                    isActive ? "text-[#f97316]" : "text-slate-400"
                   }`}
                 >
                   {label}

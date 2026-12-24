@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { loginUser } from "../services/api";
 import { useAuth } from "../context/AuthContext";
 import { useGoogleAuth } from "../hooks/useGoogleAuth";
@@ -7,7 +7,7 @@ import { useGoogleAuth } from "../hooks/useGoogleAuth";
 export default function LoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
+
   const from = location.state?.from?.pathname || "/view";
   const { login } = useAuth();
   const [email, setEmail] = useState("");
@@ -15,27 +15,13 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [isDemoFilled, setIsDemoFilled] = useState(false);
+
 
   const { initGoogleButton } = useGoogleAuth("/view");
 
   useEffect(() => {
     initGoogleButton("google-login-btn");
   }, [initGoogleButton]);
-
-  useEffect(()=> {
-    if (searchParams.get("demo") === "1") {
-      setEmail("demo@crictrack.in");
-      setPassword("Demo@1234");
-      setIsDemoFilled(true);
-    }
-  }, []);
-
-  const fillDemo = () => {
-    setEmail("demo@crictrack.in");
-    setPassword("Demo@1234");
-    setIsDemoFilled(true);
-  };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -106,31 +92,6 @@ export default function LoginPage() {
               </div>
             </button>
           </div>
-
-          {/* Demo banner — clickable if not yet filled */}
-          {!isDemoFilled ? (
-            <button
-              type="button"
-              onClick={fillDemo}
-              className="w-full mb-5 rounded-xl border border-[#f97316]/25 bg-[#f97316]/05 px-4 py-3 text-left transition-all hover:border-[#f97316]/50 hover:bg-[#f97316]/10"
-            >
-              <p className="text-xs font-black uppercase tracking-widest text-[#f97316]/60 mb-1">
-                🎮 Try Demo
-              </p>
-              <p className="text-xs text-slate-600">
-                Tap to auto-fill demo credentials
-              </p>
-            </button>
-          ) : (
-            <div className="mb-5 rounded-xl border border-[#f97316]/30 bg-[#f97316]/08 px-4 py-3">
-              <p className="text-xs font-black uppercase tracking-widest text-[#f97316] mb-1">
-                🎮 Demo Account
-              </p>
-              <p className="text-xs text-slate-400">
-                Credentials auto-filled — tap Login to explore CricTrack.
-              </p>
-            </div>
-          )}
 
           <div className="mb-5">
             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#f97316]">
@@ -210,14 +171,14 @@ export default function LoginPage() {
               </div>
             </div>
 
-            <div className="text-right mt-1">
+            {import.meta.env.VITE_EMAIL_ENABLED === "true" && <div className="text-right mt-1">
               <Link
                 to="/reset-password"
                 className="text-xs text-slate-500 hover:text-[#f97316] transition-colors"
               >
                 Forgot password?
               </Link>
-            </div>
+            </div>}
 
             <button
               type="submit"
@@ -228,19 +189,19 @@ export default function LoginPage() {
             </button>
           </form>
 
-          <div className="mt-4">
+          {import.meta.env.VITE_GOOGLE_CLIENT_ID && <div className="mt-4">
             <div className="flex items-center gap-3 mb-4">
               <div className="flex-1 h-px bg-white/8" />
               <span className="text-xs text-slate-600">or</span>
               <div className="flex-1 h-px bg-white/8" />
             </div>
             <div id="google-login-btn" className="w-full" />
-          </div>
+          </div>}
 
           <p className="mt-5 text-center text-sm text-slate-400">
             New here?{" "}
             <Link
-              to="/register"
+              to="/register" state={location.state}
               className="font-semibold text-[#f97316] hover:text-orange-300"
             >
               Create account

@@ -63,6 +63,11 @@ export function AuthProvider({ children }) {
   const logout = useCallback(() => {
     localStorage.removeItem(TOKEN_STORAGE_KEY);
     localStorage.removeItem("crictrack_user");
+    localStorage.removeItem("crictrack_active_group");
+    localStorage.removeItem("crictrack_active_group_name");
+    for(const key of Object.keys(sessionStorage)) {
+      if(/^(home_|dugout_|umpire_)/.test(key)) sessionStorage.removeItem(key);
+    }
     setToken("");
     setUser(null);
   }, []);

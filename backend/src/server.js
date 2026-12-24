@@ -30,22 +30,34 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use("/api/cricket", require("./routes/cricket"));
-app.use(async (req,res,next) => {
+app.use(async (req, res, next) => {
   res.set("Cache-Control", "private, no-store");
   try {
     await connectDB();
     next();
   } catch (error) {
-    console.error("Storage startup failed",error.name);
-    res.status(503).json({success:false,message:"Storage unavailable"});
+    console.error("Storage startup failed", error.name);
+    res.status(503).json({ success: false, message: "Storage unavailable" });
   }
 });
-app.get(["/health","/api/health"], async (req,res) => {
-  const ok = process.env.MONGODB_URI ? require("mongoose").connection.readyState === 1 : await require("./config/postgres").postgresReady();
-  res.status(ok ? 200 : 503).json({success:ok,service:"crictrack",database:ok ? "connected":"unavailable"});
+app.get(["/health", "/api/health"], async (req, res) => {
+  const ok = process.env.MONGODB_URI
+    ? require("mongoose").connection.readyState === 1
+    : await require("./config/postgres").postgresReady();
+  res
+    .status(ok ? 200 : 503)
+    .json({
+      success: ok,
+      service: "crictrack",
+      database: ok ? "connected" : "unavailable",
+    });
 });
-app.use("/api/events",require("./routes/events"));
-app.use("/api/quick", require("express-rate-limit").rateLimit({windowMs:60000,limit:8}), require("./routes/quick"));
+app.use("/api/events", require("./routes/events"));
+app.use(
+  "/api/quick",
+  require("express-rate-limit").rateLimit({ windowMs: 60000, limit: 8 }),
+  require("./routes/quick"),
+);
 
 const playerRoutes = require("./routes/playerRoutes");
 const authRoutes = require("./routes/authRoutes");
@@ -59,54 +71,53 @@ app.use("/api/players", playerRoutes);
 
 module.exports = app;
 if (require.main === module && !process.env.VERCEL) {
-const server = http.createServer(app);
-const io = new Server(server, {
-  cors: {
-    origin: allowedOrigins,
-    methods: ["GET", "POST"],
-  },
-});
-
-// JWT authentication middleware for Socket.IO
-io.use((socket, next) => {
-  try {
-    const token = socket.handshake.auth.token;
-    if (!token) {
-      return next(new Error("Unauthorized: token missing"));
-    }
-
-    if (!process.env.JWT_SECRET) {
-      return next(new Error("JWT_SECRET is not configured"));
-    }
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    socket.user = decoded;
-    next();
-  } catch (error) {
-    next(new Error("Unauthorized: invalid token"));
-  }
-});
-
-setupSockets(io);
-
-io.on("connection", (socket) => {
-  console.log("New client connected: " + socket.id);
-
-  socket.on("disconnect", () => {
-    console.log("Client disconnected: " + socket.id);
+  const server = http.createServer(app);
+  const io = new Server(server, {
+    cors: {
+      origin: allowedOrigins,
+      methods: ["GET", "POST"],
+    },
   });
-});
 
-const PORT = process.env.PORT || 5000;
-connectDB()
-  .then(() => {
-    server.listen(PORT, () => {
-      console.log(`Server running on port ${PORT}`);
+  // JWT authentication middleware for Socket.IO
+  io.use((socket, next) => {
+    try {
+      const token = socket.handshake.auth.token;
+      if (!token) {
+        return next(new Error("Unauthorized: token missing"));
+      }
+
+      if (!process.env.JWT_SECRET) {
+        return next(new Error("JWT_SECRET is not configured"));
+      }
+
+      const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      socket.user = decoded;
+      next();
+    } catch (error) {
+      next(new Error("Unauthorized: invalid token"));
+    }
+  });
+
+  setupSockets(io);
+
+  io.on("connection", (socket) => {
+    console.log("New client connected: " + socket.id);
+
+    socket.on("disconnect", () => {
+      console.log("Client disconnected: " + socket.id);
     });
-  })
-  .catch((error) => {
-    console.error("Server startup failed:", error.message);
-    process.exit(1);
   });
 
+  const PORT = process.env.PORT || 5000;
+  connectDB()
+    .then(() => {
+      server.listen(PORT, () => {
+        console.log(`Server running on port ${PORT}`);
+      });
+    })
+    .catch((error) => {
+      console.error("Server startup failed:", error.message);
+      process.exit(1);
+    });
 }

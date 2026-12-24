@@ -11,7 +11,7 @@ import {
   getUpcomingMatches,
   startMatch,
 } from "../services/api";
-import { createMatchSocket } from "../services/socket";
+
 import usePageCache from "../hooks/usePageCache";
 
 /* ─── helpers ────────────────────────────────────────────────────────────────── */
@@ -513,7 +513,7 @@ function HomePage() {
   const liveSectionRef = useRef(null);
   const upcomingSectionRef = useRef(null);
   const completedSectionRef = useRef(null);
-  const loadMatchesRef = useRef(null);
+
 
   const handleStartMatch = async (matchId) => {
     try {
@@ -543,6 +543,14 @@ function HomePage() {
     let isMounted = true;
     let pollTimer = null;
 
+    if (!activeGroupId) {
+      setLoading(false);
+      setLiveMatches([]);
+      setUpcomingMatches([]);
+      setCompletedMatches([]);
+      setError("");
+      return;
+    }
     const loadMatches = async () => {
       const cached = cache.get();
       if (cached !== null) {
@@ -577,13 +585,13 @@ function HomePage() {
         if (isMounted) {
           setLoading(false);
           if (document.visibilityState === "visible") {
-            pollTimer = setTimeout(loadMatches, 30000);
+            pollTimer = setTimeout(loadMatches, 10000);
           }
         }
       }
     };
 
-    loadMatchesRef.current = loadMatches;
+
 
     const handleVisibilityChange = () => {
       if (document.visibilityState === "hidden") {
@@ -616,60 +624,18 @@ function HomePage() {
     setLiveScores({});
   }, [activeGroupId]);
 
-  useEffect(() => {
-    if (!activeGroupId || !token) return;
-
-    let isMounted = true;
-    const socket = createMatchSocket(token);
-
-    socket.emit("joinGroup", { groupId: activeGroupId });
-
-    const handleMatchState = (data) => {
-      if (!isMounted) return;
-      if (data.groupId?.toString() !== activeGroupId?.toString()) return;
-
-      setLiveScores((prev) => ({
-        ...prev,
-        [data._id]: {
-          totalRuns: data.totalRuns,
-          wickets: data.wickets,
-          oversBowled: data.oversBowled,
-          ballsBowled: data.ballsBowled,
-          battingTeam: data.battingTeam,
-          bowlingTeam: data.bowlingTeam,
-          status: data.status,
-          currentStriker: data.currentStriker ?? null,
-          currentNonStriker: data.currentNonStriker ?? null,
-          currentBowler: data.currentBowler ?? null,
-          playerStats: data.playerStats ?? null,
-        },
-      }));
-    };
-
-    const handleGroupUpdate = (data) => {
-      if (!isMounted) return;
-      if (data.groupId?.toString() !== activeGroupId?.toString()) return;
-      loadMatchesRef.current?.();
-    };
-
-    socket.on("matchState", handleMatchState);
-    socket.on("groupMatchUpdate", handleGroupUpdate);
-
-    return () => {
-      isMounted = false;
-      socket.off("matchState", handleMatchState);
-      socket.off("groupMatchUpdate", handleGroupUpdate);
-      socket.disconnect();
-    };
-  }, [activeGroupId, token]);
-
   // Load user's groups for dropdown
   useEffect(() => {
     if (!token) return;
     getMyGroups(token)
-      .then((r) => setGroups(r.groups || []))
-      .catch(() => {});
-  }, [token]);
+      .then(({groups=[]}) => {
+        setGroups(groups);
+        if (!groups.some(g=>g._id===activeGroupId)) {
+          switchGroup(groups[0]?._id || "",groups[0]?.name || "");
+        }
+      })
+      .catch(() => setError("Could not load groups. Please refresh."));
+  }, [token,activeGroupId,switchGroup]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -738,6 +704,7 @@ function HomePage() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-5 pb-20">
+        <Link to="/quick" className="mb-4 block rounded-xl bg-orange-500 p-3 text-center font-bold text-slate-950">+ Score a match</Link>
         {/* ── Group Switcher ── */}
         <div className="relative mb-4" data-group-switcher>
           <button

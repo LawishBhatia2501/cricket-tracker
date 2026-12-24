@@ -329,7 +329,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
     return names;
   }, [match?.playerStats]);
 
-  const firstInnings = match?.firstInningsSummary;
+  const firstInnings = match?.firstInningsSummary || (match?.targetScore ? {...match.innings1, totalRuns:match.firstInningsScore} : null);
   const innings1BattingRows = match?.innings1?.battingRows || [];
   const innings1BowlingRows = match?.innings1?.bowlingRows || [];
   const innings1Team = match?.innings1?.battingTeam ?? match?.team1Name ?? "";
@@ -372,55 +372,10 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
   // RISK: previous code returned innings2BattingTeam which is WRONG
   const innings2BowlingTeam = innings1Team;
 
-  // Build innings2BowlingRows by subtracting innings1
-  // bowling from total playerStats bowling
-  // innings2BowlingTeam is the team that batted in innings 1
-  const innings2BowlingRows = useMemo(() => {
-    const seenI2Bowl = new Set();
-    // Get innings 1 bowling figures by bowler name
-    const inn1BowlMap = {};
-    (match?.innings1?.bowlingRows || []).forEach((row) => {
-      inn1BowlMap[row.name] = {
-        balls: Number(row.balls) || 0,
-        runs: Number(row.runs) || 0,
-        wickets: Number(row.wickets) || 0,
-      };
-    });
-
-    return (match?.playerStats || [])
-      .filter((p) => {
-        if (p.team !== innings2BowlingTeam) return false;
-        if (!p.didBowl) return false;
-        if (seenI2Bowl.has(p.name)) return false;
-        seenI2Bowl.add(p.name);
-        return true;
-      })
-      .map((p) => {
-        // Subtract innings 1 figures to get innings 2 only
-        const inn1 = inn1BowlMap[p.name] || { balls: 0, runs: 0, wickets: 0 };
-        const inn2Balls = Math.max(0, (p.bowling?.balls || 0) - inn1.balls);
-        const inn2Runs = Math.max(0, (p.bowling?.runs || 0) - inn1.runs);
-        const inn2Wickets = Math.max(
-          0,
-          (p.bowling?.wickets || 0) - inn1.wickets,
-        );
-
-        // Only include if they bowled in innings 2
-        if (inn2Balls === 0 && inn2Runs === 0 && inn2Wickets === 0) {
-          return null;
-        }
-
-        return {
-          name: p.name,
-          overs: Math.floor(inn2Balls / 6) + (inn2Balls % 6) / 10,
-          runs: inn2Runs,
-          wickets: inn2Wickets,
-          balls: inn2Balls,
-          isJoker: p.isJoker || false,
-        };
-      })
-      .filter(Boolean);
-  }, [match, fullTimeline]);
+  // Each side has its own figures, including a separate entry for a joker.
+  const innings2BowlingRows = (match?.playerStats || [])
+    .filter(p => p.team === innings2BowlingTeam && p.didBowl && (p.bowling.balls || p.bowling.runs || p.bowling.wickets))
+    .map(p => ({ name:p.name, isJoker:p.isJoker, ...p.bowling }));
   const innings1Score = match?.innings1?.score ?? match?.firstInningsScore ?? 0;
   const innings1Wickets = match?.innings1?.wickets ?? 0;
   const innings1Overs = match?.innings1?.overs ?? 0;
@@ -489,31 +444,6 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
     Number(
       row?._wickets ?? row?.bowling?.wickets ?? row?.wickets ?? row?.wkts ?? 0,
     );
-
-  const isFirstInningsBall = (ball) => {
-    const inningsMarker = Number(ball?.inningsNumber ?? ball?.innings ?? NaN);
-    if (Number.isFinite(inningsMarker)) return inningsMarker === 1;
-    if (ball?.battingTeam && firstInnings?.battingTeam)
-      return ball.battingTeam === firstInnings.battingTeam;
-    return false;
-  };
-
-  const isSecondInningsBall = (ball) => {
-    const inningsMarker = Number(ball?.inningsNumber ?? ball?.innings ?? NaN);
-    if (Number.isFinite(inningsMarker)) return inningsMarker === 2;
-    if (ball?.battingTeam && match?.battingTeam)
-      return ball.battingTeam === match.battingTeam;
-    return false;
-  };
-
-  const timeline =
-    fullTimeline.length > 0 ? fullTimeline : match?.timeline || [];
-
-  const firstInningsTimeline = timeline.filter(isFirstInningsBall);
-  const secondInningsTimeline = timeline.filter(isSecondInningsBall);
-
-  const calcExtras = (timeline = []) =>
-    timeline.reduce((sum, ball) => sum + Number(ball?.extraRuns || 0), 0);
 
   const firstInningsWicketEvents = useMemo(() => {
     return (match?.innings1?.battingRows || [])
@@ -624,13 +554,13 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
   const firstInningsRuns = Number(innings1Score ?? 0);
   const firstInningsWickets = Number(innings1Wickets ?? 0);
   const firstInningsExtras = Number(
-    firstInnings?.extras ?? calcExtras(firstInningsTimeline),
+    Math.max(0, firstInningsRuns - innings1BattingRows.reduce((n,p)=>n+getBatRuns(p),0)),
   );
   const firstInningsOvers = innings1Overs;
 
   const secondInningsRuns = Number(match?.totalRuns ?? 0);
   const secondInningsWickets = Number(match?.wickets ?? 0);
-  const secondInningsExtras = calcExtras(secondInningsTimeline);
+  const secondInningsExtras = Math.max(0, secondInningsRuns - innings2BattingRows.reduce((n,p)=>n+getBatRuns(p),0));
   const secondInningsBalls = Number(match?.ballsBowled ?? 0);
   const secondInningsOvers = `${Math.floor(secondInningsBalls / 6)}.${secondInningsBalls % 6}`;
 
@@ -724,29 +654,13 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
   );
 
   const bowlingMap = useMemo(() => {
-    const map = {};
-    (match?.playerStats || []).forEach((p) => {
-      if (!p?.bowling?.balls && !p?.bowling?.wickets) return;
-      map[p.name] = {
-        name: p.name,
-        wickets: Number(p?.bowling?.wickets ?? 0),
-        balls: Number(p?.bowling?.balls ?? 0),
-        runs: Number(p?.bowling?.runs ?? 0),
-      };
-    });
-    (firstInnings?.bowlingRows || []).forEach((r) => {
-      const existing = map[r.name];
-      const w = Number(r?.wickets ?? r?._wickets ?? 0);
-      const b = Number(r?.balls ?? r?._balls ?? 0);
-      const ru = Number(r?.runs ?? r?._runs ?? 0);
-      if (existing) {
-        existing.wickets += w;
-        existing.balls += b;
-        existing.runs += ru;
-      } else {
-        map[r.name] = { name: r.name, wickets: w, balls: b, runs: ru };
-      }
-    });
+    const map = Object.create(null);
+    for(const row of [...innings1BowlingRows,...innings2BowlingRows]){
+      const totals=map[row.name] ??= {name:row.name,wickets:0,runs:0,balls:0};
+      totals.wickets+=getBowlWickets(row);
+      totals.runs+=getBowlRuns(row);
+      totals.balls+=getBowlBalls(row);
+    }
     return map;
   }, [match, fullTimeline]);
 
@@ -820,7 +734,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
           {derivedResultMessage}
         </p>
         <p className="mt-1 text-slate-600 text-xs">
-          {match.totalOvers} overs match
+          {match.totalOvers}-over match
         </p>
         <span
           className="absolute right-4 top-3 text-2xl"
@@ -905,7 +819,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
           </div>
           <p className="mt-2 text-xs text-slate-500">
             {secondInningsTopBowler
-              ? `${secondInningsTopBowler?.name || "Unknown"} ${Number(secondInningsTopBowler?.bowling?.wickets ?? 0)}/${Number(secondInningsTopBowler?.bowling?.runsConceded ?? 0)}`
+              ? `${secondInningsTopBowler?.name || "Unknown"} ${Number(secondInningsTopBowler?.bowling?.wickets ?? 0)}/${Number(secondInningsTopBowler?.bowling?.runs ?? 0)}`
               : "No bowling data"}
           </p>
         </div>
@@ -1497,12 +1411,15 @@ function ScoreboardPage() {
     socketRef.current = socket;
     let pollInterval = null;
     let retryTimer = null;
+    let retries = 0;
     const mountedRef = { current: true };
 
     const apply = (updatedMatch) => {
+      setError("");
+      setLoadError("");
       if (
         !lastMatchUpdateRef.current ||
-        new Date(updatedMatch.updatedAt) > new Date(lastMatchUpdateRef.current)
+        new Date(updatedMatch.updatedAt) >= new Date(lastMatchUpdateRef.current)
       ) {
         lastMatchUpdateRef.current = updatedMatch.updatedAt;
         setMatch(updatedMatch);
@@ -1567,7 +1484,7 @@ function ScoreboardPage() {
 
           // RISK: redirect can arrive before match status is written
           // to DB — if not completed yet, retry once after 1 second
-          if (data.match?.status !== "completed") {
+          if (data.match?.status !== "completed" && retries++ === 0) {
             if (!mountedRef.current) return;
             retryTimer = setTimeout(fetchMatch, 1000);
           }
@@ -1698,7 +1615,7 @@ function ScoreboardPage() {
         ? "—"
         : "0.00"
     : null;
-  const { extras, extrasByType } = (match.timeline || []).reduce(
+  const { extras, extrasByType } = (fullTimeline.length ? fullTimeline : match.timeline || []).reduce(
     (acc, ball) => {
       acc.extras += ball.extraRuns || 0;
       if (ball.extraType && ball.extraType !== "none" && ball.extraRuns > 0)

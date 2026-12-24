@@ -159,7 +159,7 @@ function BallChip({ label }) {
       </span>
     );
   if (label === "0")
-    return <span className={`${base} bg-slate-800 text-slate-600`}>·</span>;
+    return <span className={`${base} bg-slate-800 text-slate-400`}>·</span>;
   return <span className={`${base} bg-slate-700 text-slate-200`}>{label}</span>;
 }
 
@@ -228,6 +228,7 @@ export default function UmpireScorerPage() {
   const isUndoInFlight = useRef(false);
 
   const [match, setMatch] = useState(null);
+  const [syncError,setSyncError]=useState("");
   const matchEndStatus = useMemo(
     () =>
       match ? checkMatchEnd(match) : { isMatchOver: false, resultMessage: "" },
@@ -273,6 +274,7 @@ export default function UmpireScorerPage() {
     socketRef.current = socket;
 
     const handleMatchState = (data) => {
+      setSyncError("");
       const m = normalizeMatch(data);
       const curr = m.ballsBowled ?? 0;
       const prev = prevBallsBowledRef.current;
@@ -322,7 +324,9 @@ export default function UmpireScorerPage() {
         });
       }
 
+      if (data.overBreakPending) setOverBreakOpen(true);
       if (m.status === "innings_complete") {
+        setInningsBreakOpen(true);
         setBatterSheetOpen(false);
         setSelectedNewBatter("");
         setBowlerSheetOpen(false);
@@ -393,7 +397,7 @@ export default function UmpireScorerPage() {
 
     getMatch(matchId, token)
       .then((r) => {
-        if (r?.match) {
+        if (r?.match && !matchRef.current) {
           setMatch(normalizeMatch(r.match));
           if (Array.isArray(r.match.timeline)) {
             setFullTimeline(r.match.timeline);
@@ -444,6 +448,7 @@ export default function UmpireScorerPage() {
       alert("Error: " + message);
     });
     socket.on("matchError", ({ message }) => {
+      setSyncError(message);
       isDeliveryInFlight.current = false;
       isUndoInFlight.current = false;
     });
@@ -790,7 +795,7 @@ export default function UmpireScorerPage() {
       >
         <div className="flex flex-col items-center gap-3">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#f97316] border-t-transparent" />
-          <p className="text-slate-500 text-sm">Loading match…</p>
+          <p className="text-slate-500 text-sm">{syncError || "Loading match…"}</p>
         </div>
       </main>
     );
@@ -880,6 +885,7 @@ export default function UmpireScorerPage() {
       className="min-h-[100dvh] w-full overflow-x-hidden bg-[#0d1117] text-white flex flex-col select-none md:h-[100dvh] md:overflow-hidden"
       style={{ fontFamily: "'DM Sans', sans-serif" }}
     >
+      {syncError && <div role="alert" className="p-3 text-center text-orange-300">{syncError}</div>}
       <style>{`
         .flash { animation: popIn 0.5s cubic-bezier(.36,.07,.19,.97); }
         @keyframes popIn {
@@ -1057,7 +1063,7 @@ export default function UmpireScorerPage() {
 
             if (sorted.length === 0) {
               return (
-                <div className="rounded-xl border border-dashed border-white/10 py-8 text-center text-sm text-slate-600">
+                <div className="rounded-xl border border-dashed border-white/10 py-8 text-center text-sm text-slate-400">
                   No batters available - innings will end
                 </div>
               );
@@ -1157,13 +1163,13 @@ export default function UmpireScorerPage() {
           <button
             type="button"
             onClick={() => navigate("/umpire")}
-            className="text-[11px] text-slate-600 hover:text-slate-300 transition-colors btn-tap"
+            className="text-[11px] text-slate-400 hover:text-slate-300 transition-colors btn-tap"
           >
             Back
           </button>
           <Link
             to={`/scoreboard/${matchId}`}
-            className="text-[11px] text-slate-600 hover:text-slate-300 transition-colors"
+            className="text-[11px] text-slate-400 hover:text-slate-300 transition-colors"
           >
             Scoreboard
           </Link>
@@ -1239,12 +1245,12 @@ export default function UmpireScorerPage() {
                   {match.bowlingTeam}
                 </p>
                 {match.firstInningsScore != null && (
-                  <p className="score-num text-xl font-bold text-slate-600">
+                  <p className="score-num text-xl font-bold text-slate-400">
                     {match.firstInningsScore}
                   </p>
                 )}
                 {targetScore && (
-                  <p className="text-[11px] text-slate-600">
+                  <p className="text-[11px] text-slate-400">
                     Target{" "}
                     <span className="font-bold text-slate-400">
                       {targetScore}
@@ -1288,7 +1294,7 @@ export default function UmpireScorerPage() {
               <p className="text-[11px] sm:text-[10px] text-slate-500 tabular-nums leading-tight">
                 {strikerStats.runs}({strikerStats.balls})
               </p>
-              <p className="text-[11px] sm:text-[10px] text-slate-600 leading-tight">
+              <p className="text-[11px] sm:text-[10px] text-slate-400 leading-tight">
                 {strikerStats.fours}×4 {strikerStats.sixes}×6
               </p>
             </div>
@@ -1323,7 +1329,7 @@ export default function UmpireScorerPage() {
               <p className="text-[11px] sm:text-[10px] text-slate-500 tabular-nums leading-tight">
                 {nonStrikerStats.runs}({nonStrikerStats.balls})
               </p>
-              <p className="text-[11px] sm:text-[10px] text-slate-600 leading-tight">
+              <p className="text-[11px] sm:text-[10px] text-slate-400 leading-tight">
                 {nonStrikerStats.fours}×4 {nonStrikerStats.sixes}×6
               </p>
             </div>
@@ -1337,7 +1343,7 @@ export default function UmpireScorerPage() {
               size="md"
             />
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] sm:text-[10px] font-black uppercase tracking-wide text-slate-600 leading-tight">
+              <p className="text-[11px] sm:text-[10px] font-black uppercase tracking-wide text-slate-400 leading-tight">
                 Bowling
               </p>
               <p className="text-[11px] font-semibold text-slate-300 truncate max-w-[110px] leading-tight">
@@ -1350,7 +1356,7 @@ export default function UmpireScorerPage() {
                 {calcOvers(bowlerStat.balls)} · {bowlerStat.wickets}/
                 {bowlerStat.runs}
                 {bowlerStat.balls > 0 && (
-                  <span className="ml-1 text-slate-600">
+                  <span className="ml-1 text-slate-400">
                     ({calcEcon(bowlerStat.runs, bowlerStat.balls)})
                   </span>
                 )}
@@ -1591,8 +1597,8 @@ export default function UmpireScorerPage() {
         <button
           type="button"
           onClick={undoDelivery}
-          disabled={!match.timeline?.length || isMatchDone}
-          className="shrink-0 btn-tap w-full rounded-xl border border-red-900/30 bg-red-950/20 py-2 text-[11px] font-black uppercase tracking-widest text-red-700 hover:text-red-500 hover:border-red-800/50 disabled:opacity-20 disabled:cursor-not-allowed transition-all"
+          disabled={!(fullTimeline.length || match.timeline?.length) || isMatchDone}
+          className="shrink-0 btn-tap w-full rounded-xl border border-red-900/30 bg-red-950/20 py-2 text-[11px] font-black uppercase tracking-widest text-red-400 hover:text-red-300 hover:border-red-800/50 disabled:opacity-20 disabled:cursor-not-allowed transition-all"
         >
           ↩ Undo Last Ball
         </button>
@@ -1675,7 +1681,7 @@ export default function UmpireScorerPage() {
                 {/* Replacement picker */}
                 <p
                   className="text-[10px] font-black uppercase tracking-widest 
-                  text-slate-600"
+                  text-slate-400"
                 >
                   Who replaces them?
                 </p>
@@ -1683,7 +1689,7 @@ export default function UmpireScorerPage() {
                 {replacements.length === 0 ? (
                   <div
                     className="rounded-xl border border-dashed 
-                    border-white/8 py-6 text-center text-sm text-slate-600"
+                    border-white/8 py-6 text-center text-sm text-slate-400"
                   >
                     No available replacements
                   </div>
@@ -1755,7 +1761,7 @@ export default function UmpireScorerPage() {
                 Over {Math.floor((match?.ballsBowled ?? 0) / 6) + 1} · Ball{" "}
                 {(match?.ballsBowled ?? 0) % 6} of 6
               </p>
-              <p className="mt-1 text-[11px] text-slate-600">
+              <p className="mt-1 text-[11px] text-slate-400">
                 {6 - ((match?.ballsBowled ?? 0) % 6)} ball
                 {6 - ((match?.ballsBowled ?? 0) % 6) !== 1 ? "s" : ""} until
                 over break

@@ -1,0 +1,34 @@
+name: CricTrack CI
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["127.0.0.1:55433:5432"]
+        options: --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: npm ci --prefix backend && npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - name: Start API and test the cricket engine
+        env:
+          DATABASE_URL: postgres://postgres@127.0.0.1:55433/postgres
+        run: |
+          JWT_SECRET=$(openssl rand -hex 48) node backend/src/server.js > "$RUNNER_TEMP/crictrack.log" 2>&1 &
+          curl -fsS --retry 10 --retry-connrefused http://127.0.0.1:5000/api/health
+          node --test backend/test/*.test.js
+      - name: Score a complete match in Chromium
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npx playwright test

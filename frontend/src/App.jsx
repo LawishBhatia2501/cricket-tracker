@@ -1,6 +1,7 @@
+import MatchCentre from "./pages/MatchCentre";
 import { lazy, Suspense } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
-import LandingPage from "./pages/LandingPage";
+const LandingPage = lazy(() => import("./pages/LandingPage"));
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import ResetPasswordPage from "./pages/ResetPasswordPage";
@@ -28,7 +29,11 @@ function App() {
       }
     >
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<MatchCentre />} />
+        <Route path="/match/:id" element={<MatchCentre page="match" />} />
+        <Route path="/leaders" element={<MatchCentre page="leaders" />} />
+        <Route path="/quick" element={<RequireAuth><MatchCentre page="quick" /></RequireAuth>} />
+        <Route path="/about" element={<LandingPage />} />
         <Route
           path="/view"
           element={
@@ -75,7 +80,7 @@ function App() {
             </RequireAuth>
           }
         />
-        <Route path="/scoreboard/:matchId" element={<ScoreboardPage />} />
+        <Route path="/scoreboard/:matchId" element={<RequireAuth><ScoreboardPage /></RequireAuth>} />
         <Route
           path="/players"
           element={

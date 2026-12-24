@@ -1,15 +1,13 @@
-﻿const mongoose = require("mongoose");
-
-const connectDB = async () => {
-  const { MONGODB_URI } = process.env;
-  if (!MONGODB_URI) {
-    throw new Error(
-      "MONGODB_URI is not configured. Add it to backend/.env before starting the server.",
-    );
+const mongoose = require("mongoose");
+let connecting;
+module.exports = async function connectDB() {
+  if (!process.env.JWT_SECRET) throw new Error("JWT_SECRET is required");
+  if (!process.env.MONGODB_URI) {
+    if (!process.env.DATABASE_URL) throw new Error("A database URL is required");
+    return require("./postgres").connectPostgres();
   }
-
-  await mongoose.connect(MONGODB_URI);
-  console.log("MongoDB connected");
+  if (mongoose.connection.readyState === 1) return;
+  connecting ??= mongoose.connect(process.env.MONGODB_URI,{serverSelectionTimeoutMS:6000,maxPoolSize:5})
+    .finally(()=>{connecting=undefined});
+  await connecting;
 };
-
-module.exports = connectDB;

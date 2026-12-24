@@ -10,6 +10,7 @@ const setupSockets = require("./sockets/matchSocket");
 
 const app = express();
 app.use(helmet());
+if (process.env.VERCEL) app.set("trust proxy", 1);
 const allowedOrigins = process.env.CLIENT_ORIGIN
   ? process.env.CLIENT_ORIGIN.split(",").map((s) => s.trim())
   : ["http://localhost:5173"];
@@ -28,13 +29,23 @@ app.use((req, res, next) => {
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-app.get("/health", (req, res) => {
-  res.status(200).json({
-    status: "ok",
-    service: "crictrack",
-    timestamp: new Date().toISOString(),
-  });
+app.use("/api/cricket", require("./routes/cricket"));
+app.use(async (req,res,next) => {
+  res.set("Cache-Control", "private, no-store");
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    console.error("Storage startup failed",error.name);
+    res.status(503).json({success:false,message:"Storage unavailable"});
+  }
 });
+app.get(["/health","/api/health"], async (req,res) => {
+  const ok = process.env.MONGODB_URI ? require("mongoose").connection.readyState === 1 : await require("./config/postgres").postgresReady();
+  res.status(ok ? 200 : 503).json({success:ok,service:"crictrack",database:ok ? "connected":"unavailable"});
+});
+app.use("/api/events",require("./routes/events"));
+app.use("/api/quick", require("express-rate-limit").rateLimit({windowMs:60000,limit:8}), require("./routes/quick"));
 
 const playerRoutes = require("./routes/playerRoutes");
 const authRoutes = require("./routes/authRoutes");
@@ -46,6 +57,8 @@ app.use("/api/groups", groupRoutes);
 app.use("/api/match", matchRoutes);
 app.use("/api/players", playerRoutes);
 
+module.exports = app;
+if (require.main === module && !process.env.VERCEL) {
 const server = http.createServer(app);
 const io = new Server(server, {
   cors: {
@@ -95,3 +108,5 @@ connectDB()
     console.error("Server startup failed:", error.message);
     process.exit(1);
   });
+
+}

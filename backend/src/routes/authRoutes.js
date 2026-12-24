@@ -30,10 +30,14 @@ router.post("/register", authLimiter, register);
 router.post("/login", authLimiter, login);
 router.get("/me", authMiddleware, me);
 router.put("/profile", authMiddleware, updateProfile);
-router.post("/reset-password", authLimiter, resetPassword);
+router.use(["/reset-password", "/forgot-password", "/resend-otp", "/verify-email"], authLimiter, (req,res,next) => {
+  if (!process.env.MAIL_USER || !process.env.MAIL_PASS) return res.status(503).json({success:false,message:"Email delivery is disabled"});
+  next();
+});
+router.post("/reset-password", resetPassword);
 router.post("/verify-email", verifyEmail);
 router.post("/resend-otp", resendOTP);
 router.post("/forgot-password", forgotPassword);
-router.post("/google", googleAuth);
+router.post("/google", authLimiter, (req,res,next) => process.env.GOOGLE_CLIENT_ID ? next() : res.sendStatus(404), googleAuth);
 
 module.exports = router;

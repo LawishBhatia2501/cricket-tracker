@@ -191,6 +191,7 @@ function emitMatchState(target, match) {
     team2Players: m.team2.players,
     totalOvers: m.totalOvers,
     status: m.status,
+    overBreakPending: m.current.overBreakPending,
 
     // Toss
     tossWinner: m.toss?.winner || "",
@@ -268,11 +269,11 @@ function emitFullMatchState(target, match) {
 
 // ─── completeMatchWithStats ───────────────────────────────────────────────────
 async function completeMatchWithStats({ matchId, resultMessage, io }) {
-  const session = await mongoose.startSession();
+  const session = process.env.MONGODB_URI ? await mongoose.startSession() : null;
   let payload = null;
 
   try {
-    await session.withTransaction(async () => {
+    const applyResult = async () => {
       const match = await Match.findById(matchId).session(session);
       if (!match || match.statsApplied) return;
 
@@ -292,9 +293,11 @@ async function completeMatchWithStats({ matchId, resultMessage, io }) {
         firstInningsScore: match.innings1?.score ?? null,
         targetScore: match.innings1?.target ?? null,
       };
-    });
+    };
+    if (session) await session.withTransaction(applyResult);
+    else await require("../config/postgres").withMatchLock(matchId, applyResult);
   } finally {
-    await session.endSession();
+    await session?.endSession();
   }
 
   if (!payload) return false;
@@ -482,7 +485,7 @@ function checkMatchEnd(
       resultMessage: `${team2Name} won by ${wicketsRemaining} wicket${wicketsRemaining === 1 ? "" : "s"}`,
     };
   }
-  if (maxBalls > 0 && totalValidBalls >= maxBalls) {
+  if (teamBWickets >= (teamBPlayersCount || 11) - 1 || (maxBalls > 0 && totalValidBalls >= maxBalls)) {
     if (teamBScore === teamAScore)
       return { isMatchOver: true, resultMessage: "Match Tied" };
     if (teamBScore < teamAScore) {
@@ -623,17 +626,17 @@ async function handleWicketInningsCompletion(match, matchId, io, options = {}) {
       totalValidBalls: match.current.ballsBowled || 0,
       totalOvers: match.totalOvers,
     },
-    match.team1.name,
-    match.team2.name,
+    match[match.innings1.battingTeam].name,
+    match[match.current.battingTeam].name,
   );
 
   const resultMessage = evaluation.isMatchOver
     ? evaluation.resultMessage
     : match.current.runs < firstInningsScore
-      ? `${match.team1.name} won by ${firstInningsScore - match.current.runs} runs`
+      ? `${match[match.innings1.battingTeam].name} won by ${firstInningsScore - match.current.runs} runs`
       : match.current.runs === firstInningsScore
         ? "Match Tied"
-        : `${match.team2.name} won by ${Math.max(0, chasingTeamSize - 1 - match.current.wickets)} wickets`;
+        : `${match[match.current.battingTeam].name} won by ${Math.max(0, chasingTeamSize - 1 - match.current.wickets)} wickets`;
 
   await match.save();
   const completed = await completeMatchWithStats({
@@ -662,8 +665,8 @@ async function finalizeSecondInningsIfMatchEnded(
       totalValidBalls,
       totalOvers: match.totalOvers,
     },
-    match.team1.name,
-    match.team2.name,
+    match[match.innings1.battingTeam].name,
+    match[match.current.battingTeam].name,
   );
 
   if (!evaluation.isMatchOver) return "none";
@@ -735,8 +738,8 @@ async function handleMaxOversTransition(
         totalValidBalls,
         totalOvers: maxOvers,
       },
-      match.team1.name,
-      match.team2.name,
+      match[match.innings1.battingTeam].name,
+      match[match.current.battingTeam].name,
     );
     if (!evaluation.isMatchOver) {
       match.current.overBreakPending = true;
@@ -1836,6 +1839,11 @@ function setupSockets(io) {
               wicketType,
             });
             entry.batterDismissed = wicketState.dismissedBatter || "";
+            // An all-out wicket also consumes a legal ball.
+            if (isValidBall) {
+              match.current.ballsBowled += 1;
+              match.current.oversBowled = calculateOvers(match.current.ballsBowled);
+            }
             wicketTransition = await handleWicketInningsCompletion(
               match,
               matchId,
@@ -1848,7 +1856,7 @@ function setupSockets(io) {
 
           // ── Valid ball count & overs ─────────────────────────────────────
           let totalValidBalls = match.current.ballsBowled || 0;
-          if (isValidBall) totalValidBalls += 1;
+          if (isValidBall && !isWicket) totalValidBalls += 1;
 
           // ── Strike rotation ──────────────────────────────────────────────
           const isRunOut = isWicket && wicketType === "run-out";
@@ -2070,6 +2078,11 @@ function setupSockets(io) {
             });
             enrichedDelivery.batterDismissed =
               wicketState.dismissedBatter || "";
+            // An all-out wicket also consumes a legal ball.
+            if (isValidBall) {
+              match.current.ballsBowled += 1;
+              match.current.oversBowled = calculateOvers(match.current.ballsBowled);
+            }
             wicketTransition = await handleWicketInningsCompletion(
               match,
               matchId,
@@ -2081,7 +2094,7 @@ function setupSockets(io) {
           }
 
           let totalValidBalls = match.current.ballsBowled || 0;
-          if (isValidBall) totalValidBalls += 1;
+          if (isValidBall && !deliveryData.isWicket) totalValidBalls += 1;
 
           const isRunOut =
             deliveryData.isWicket && deliveryData.wicketType === "run-out";
@@ -2235,7 +2248,7 @@ function setupSockets(io) {
               : [];
 
           // Remove last ball
-          match.timeline.pop();
+          const removed = match.timeline.pop();
 
           // ── Rebuild current.runs, wickets, balls from remaining timeline ──
           match.current.runs = match.timeline.reduce(
@@ -2334,89 +2347,16 @@ function setupSockets(io) {
             }
           });
 
-          if (match.timeline.length > 0) {
-            // Each timeline entry stores the pre-delivery crease positions.
-            // Simulate only the last remaining delivery to recover the
-            // post-delivery crease state after undo.
-            const lastBall = match.timeline[match.timeline.length - 1];
-            let resStriker = lastBall.striker || null;
-            let resNonStriker = lastBall.nonStriker || null;
-
-            if (lastBall.isWicket) {
-              // Wicket: dismissed batter's position becomes vacant.
-              const dismissed = lastBall.batterDismissed || "";
-              const isRunOut = lastBall.wicketType === "run-out";
-
-              if (dismissed === resNonStriker) {
-                resNonStriker = null;
-              } else {
-                resStriker = null;
-              }
-
-              // Run-out can still rotate.
-              if (isRunOut) {
-                const runs = lastBall.runsOffBat || 0;
-                if (runs % 2 === 1) {
-                  [resStriker, resNonStriker] = [resNonStriker, resStriker];
-                }
-              }
-            } else {
-              // Normal ball: apply strike rotation using already recomputed
-              // post-last-ball valid ball count.
-              const validBallsUpToAndIncluding = match.current.ballsBowled;
-              const runsForRotation =
-                lastBall.extraType === "bye" || lastBall.extraType === "leg-bye"
-                  ? (lastBall.runsOffBat || 0) + (lastBall.extraRuns || 0)
-                  : lastBall.runsOffBat || 0;
-
-              const rotates = shouldRotateStrike(
-                runsForRotation,
-                lastBall.extraType,
-                validBallsUpToAndIncluding,
-              );
-              if (rotates) {
-                [resStriker, resNonStriker] = [resNonStriker, resStriker];
-              }
-            }
-
-            // Restore crease positions.
-            const sEntry = match.playerStats.find((p) => p.name === resStriker);
-            const nsEntry = match.playerStats.find(
-              (p) => p.name === resNonStriker,
-            );
-            match.current.striker = {
-              name: resStriker || null,
-              playerId: sEntry?.playerId || null,
-            };
-            match.current.nonStriker = {
-              name: resNonStriker || null,
-              playerId: nsEntry?.playerId || null,
-            };
-
-            // Set nextBatterFor if a position is vacant.
-            if (!resStriker && resNonStriker)
-              match.current.nextBatterFor = "striker";
-            else if (resStriker && !resNonStriker)
-              match.current.nextBatterFor = "nonStriker";
-            else match.current.nextBatterFor = null;
-
-            // Restore bowler from last ball.
-            if (lastBall.bowler) {
-              const bEntry = match.playerStats.find(
-                (p) => p.name === lastBall.bowler,
-              );
-              match.current.bowler = {
-                name: lastBall.bowler,
-                playerId: bEntry?.playerId || null,
-              };
-            }
-          } else {
-            // All balls undone — clear live state.
-            match.current.striker = { name: null, playerId: null };
-            match.current.nonStriker = { name: null, playerId: null };
-            match.current.bowler = { name: null, playerId: null };
-            match.current.nextBatterFor = null;
+          // The removed ball already records the pre-delivery lineup. This
+          // also works for the first ball, a substitution, or a new over.
+          for (const role of ["striker","nonStriker","bowler"]) {
+            const name = removed[role];
+            const player = match.playerStats.find(p => p.name === name);
+            match.current[role] = { name, playerId: player?.playerId || null };
+            if (player && role !== "bowler") player.didBat = true;
           }
+          match.current.nextBatterFor = null;
+          match.current.overBreakPending = false;
 
           inns1BattingSnapshot.forEach((snap) => {
             const ps = match.playerStats.find(

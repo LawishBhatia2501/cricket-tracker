@@ -216,6 +216,8 @@ const addGroupPlayer = async (req, res) => {
       return res.status(400).json({ success: false, message: "Player already in pool" });
     }
 
+    const duplicate=await Player.findOne({_id:{$in:group.playerPool},name:player.name});
+    if(duplicate) return res.status(409).json({success:false,message:"A player in this group has that name. Add an initial."});
     group.playerPool.push(player._id);
     await group.save();
 

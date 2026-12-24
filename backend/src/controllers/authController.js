@@ -43,7 +43,16 @@ const register = async (req, res) => {
     }
 
     const normalizedEmail = email.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail) || typeof password !== "string") {
+      return res.status(400).json({success:false, message:"Enter a valid email and password"});
+    }
     const existingUser = await User.findOne({ email: normalizedEmail });
+    // Password-only installations do not assert ownership of the email address.
+    if (!process.env.MAIL_USER || !process.env.MAIL_PASS) {
+      if (existingUser) return res.status(409).json({success:false,message:"This email is already registered"});
+      const user = await User.create({name:name.trim(), email:normalizedEmail,password,authProvider:"local"});
+      return res.status(201).json({success:true,user:formatUser(user),token:buildToken(user._id)});
+    }
 
     if (existingUser) {
       // If user exists but is unverified, resend OTP instead of rejecting
@@ -148,7 +157,7 @@ const login = async (req, res) => {
     }
 
     // Block unverified users
-    if (!user.isVerified) {
+    if (!user.isVerified && process.env.MAIL_USER && process.env.MAIL_PASS) {
       return res.status(403).json({
         success: false,
         requiresVerification: true,

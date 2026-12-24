@@ -16,7 +16,7 @@ const PURPOSE_MAP = {
 };
 
 function generateOTP() {
-  return Math.floor(100000 + Math.random() * 900000).toString();
+  return require("node:crypto").randomInt(100000, 1000000).toString();
 }
 
 function buildHtmlEmail(otp, purpose) {

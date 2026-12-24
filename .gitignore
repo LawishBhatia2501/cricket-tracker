@@ -1,0 +1,8 @@
+node_modules/
+.vercel/
+.env*
+!.env.example
+dist/
+test-results/
+playwright-report/
+.vercel

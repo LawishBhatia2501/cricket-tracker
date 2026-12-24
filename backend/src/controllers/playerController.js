@@ -37,10 +37,11 @@ const calculateComputedStats = (batting, bowling) => {
 };
 
 // ─── getPlayers (global list, no stats) ──────────────────────────────────────
-const getPlayers = async (_req, res) => {
+const getPlayers = async (req, res) => {
   try {
     // ✅ Player docs are now tiny (name, photoUrl, userId only) — very fast
-    const players = await Player.find({}).sort({ name: 1 }).limit(500).lean();
+    const groups = await Group.find({"members.user":req.user._id}).select("playerPool").lean();
+    const players = await Player.find({_id:{$in:groups.flatMap(g=>g.playerPool)}}).sort({ name: 1 }).limit(500).lean();
     res.json({ success: true, players });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -111,18 +112,6 @@ const createPlayer = async (req, res) => {
     }
 
     const trimmedName = name.trim();
-
-    // ✅ Hits { name: 1 } index
-    const existing = await Player.findOne({
-      name: { $regex: `^${escapeRegExp(trimmedName)}$`, $options: "i" },
-    });
-
-    if (existing) {
-      return res.status(409).json({
-        success: false,
-        message: "Player with this name already exists",
-      });
-    }
 
     const player = await Player.create({
       name: trimmedName,

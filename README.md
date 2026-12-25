@@ -14,6 +14,10 @@ Follow live cricket and score your own games, from the first delivery to the fin
 
 ![Match centre showing live scores, a featured game, and the leading batters](docs/match-centre.png)
 
+## About the project
+
+CricTrack lets fans open a live scorecard and see who leads on runs or wickets. For your own games, score each delivery and follow the chase on a running scoreboard.
+
 ## Follow cricket
 
 - Search by team, filter the current feed and star fixtures on this device.

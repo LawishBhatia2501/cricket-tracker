@@ -38,7 +38,7 @@ function stats(line) {
 
 function scorecard(data, id) {
   const { header, gameInfo, rosters = [] } = data;
-  const game = header.competitions?.[0];
+  const game = header?.competitions?.[0];
   if (String(game?.id) !== id || game.competitors?.length !== 2)
     throw Error("No scorecard");
   const innings = [];
@@ -79,8 +79,39 @@ function scorecard(data, id) {
     };
   });
   innings.sort((a, b) => a.period - b.period);
+  const players = [];
   for (const side of rosters) {
     for (const player of side.roster || []) {
+      if (
+        !player.athlete?.id ||
+        (player.starter === false &&
+          !player.subbedIn &&
+          !player.linescores?.length)
+      )
+        continue;
+      const record = {
+        id: String(player.athlete.id),
+        name: player.athlete.displayName || player.athlete.name,
+        team: side.team.displayName || side.team.name,
+        active: !!player.active,
+      };
+      const total = {
+        ...record,
+        role: player.athlete.position?.name,
+        captain: player.captain,
+        matches: 1,
+        runs: 0,
+        balls: 0,
+        outs: 0,
+        fours: 0,
+        sixes: 0,
+        wickets: 0,
+        deliveries: 0,
+        conceded: 0,
+        catches: 0,
+        stumpings: 0,
+      };
+      players.push(total);
       for (const period of player.linescores || []) {
         const inn = innings.find((i) => i.period === period.period);
         if (!inn) continue;
@@ -89,12 +120,19 @@ function scorecard(data, id) {
           stats(period),
           ...(period.linescores || []).map(stats),
         );
-        const record = {
-          id: player.athlete.id,
-          name: player.athlete.displayName || player.athlete.name,
-          team: side.team.displayName || side.team.name,
-          active: !!player.active,
-        };
+        if (String(side.team.id) === inn.teamId && s.batted) {
+          total.runs += +s.runs || 0;
+          total.balls += +s.ballsFaced || 0;
+          total.outs += +s.outs || 0;
+          total.fours += +s.fours || 0;
+          total.sixes += +s.sixes || 0;
+        } else if (String(side.team.id) !== inn.teamId) {
+          total.deliveries += +s.balls || 0;
+          total.conceded += +s.conceded || 0;
+          total.wickets += +s.wickets || 0;
+          total.catches += +s.caught || 0;
+          total.stumpings += +s.stumped || 0;
+        }
         if (s.batted && String(side.team.id) === inn.teamId)
           inn.batters.push({
             ...record,
@@ -127,6 +165,12 @@ function scorecard(data, id) {
     id,
     teams,
     innings,
+    players,
+    series:
+      header.season?.type && header.season?.year
+        ? header.season.type + "/" + header.season.year
+        : null,
+    format: game.class?.generalClassCard,
     state:
       { in: "live", pre: "upcoming", post: "recent" }[game.status.type.state] ||
       "recent",

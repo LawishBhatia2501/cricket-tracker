@@ -64,6 +64,9 @@ test("player archive links the same ESPN ID across formats", () => {
   assert.equal(career("253802").player.formats.Test.matches, 123);
   assert.equal(career("253802").player.formats.Test.runs, 9230);
   assert.ok(searchPlayers("kohli").players.some((p) => p.id === "253802"));
+  assert.ok(
+    searchPlayers("Virat Kohli").players.some((p) => p.id === "253802"),
+  );
   assert.equal(career("999999999").player, null);
 });
 test("season stats combine the archive and missing cards, ignoring future matches and tolerating errors", async () => {
@@ -96,4 +99,106 @@ test("season stats combine the archive and missing cards, ignoring future matche
   assert.equal(last.available, 1);
   assert.equal(last.players.length, 1);
   assert.ok(!loaded.includes("9999999") && !loaded.includes("1527674"));
+});
+
+test("multi-year tournaments retain matches from other tour seasons", () => {
+  const entry = board("post");
+  entry.events[0].season = { year: 2026, type: 23371 };
+  assert.equal(parseBoard(entry, "19430", "2025")[0].series, "19430/2025");
+});
+test("high-interest games lead, with schedule order preserved for time sorting", () => {
+  const { popularFirst } = require("../src/utils/interest");
+  const match = (id, first, second, other = {}) => ({
+    id,
+    teams: [{ name: first }, { name: second }],
+    state: "upcoming",
+    ...other,
+  });
+  const low = match("local", "East", "West");
+  const high = match("tour", "India", "Australia", { format: "Test" });
+  const final = match("final", "India", "Australia", {
+    format: "Test",
+    description: "Final",
+  });
+  const live = match("now", "India", "Australia", {
+    state: "live",
+    format: "Test",
+  });
+  live.teams[0].score = "100/1";
+  const ranked = popularFirst([low, high, final, live]);
+  assert.deepEqual(
+    ranked.map((m) => m.id),
+    ["now", "final", "tour", "local"],
+  );
+  assert.deepEqual(
+    ranked.map((m) => m.scheduleOrder),
+    [3, 2, 1, 0],
+  );
+  assert.ok(!ranked.some((m) => "viewers" in m));
+});
+
+test("secondary scores require a unique start and both sides, and keep player IDs separate", () => {
+  const {
+    liveGames,
+    lookup,
+    parseSecondary,
+    supplement,
+  } = require("../src/utils/secondary");
+  const fixture = parseBoard(board("in"))[0];
+  const game = {
+    matchId: 123456,
+    startDate: Date.parse(fixture.start),
+    team1: { teamName: "West" },
+    team2: { teamName: "East" },
+  };
+  const page = (data) =>
+    "<script>self.__next_f.push(" +
+    JSON.stringify([1, "a:" + JSON.stringify(data)]) +
+    ")</script>";
+  const games = liveGames(
+    page({
+      pageType: "live",
+      matches: [
+        {
+          seriesMatches: [
+            { seriesAdWrapper: { matches: [{ matchInfo: game }] } },
+          ],
+        },
+      ],
+    }),
+  );
+  assert.equal(lookup(fixture, games), 123456);
+  assert.equal(lookup(fixture, [game, game]), null);
+  assert.equal(
+    lookup(fixture, [{ ...game, startDate: game.startDate + 3600000 }]),
+    null,
+  );
+  assert.equal(
+    lookup(fixture, [{ ...game, team1: { teamName: "Other" } }]),
+    null,
+  );
+  const html = page({
+    scorecardApiData: {
+      matchHeader: { matchId: 123456 },
+      scoreCard: [
+        {
+          matchId: 123456,
+          inningsId: 1,
+          batTeamDetails: {
+            batTeamName: "West",
+            batsmenData: {
+              bat_1: { batId: 1, batName: "Alex", runs: 10, balls: 4 },
+            },
+          },
+          bowlTeamDetails: { bowlTeamName: "East", bowlersData: {} },
+          scoreDetails: { runs: 10, wickets: 0, overs: 0.4 },
+        },
+      ],
+    },
+  });
+  assert.throws(() => parseSecondary(html, 123457));
+  const card = supplement(fixture, parseSecondary(html, 123456), true);
+  assert.equal(card.teams[1].score, "10/0");
+  assert.equal(card.innings[0].batters[0].id, "cb-1");
+  assert.equal(fixture.teams[1].score, "");
 });

@@ -20,12 +20,14 @@ CricTrack lets fans open a live scorecard and see who leads on runs or wickets. 
 
 ## Follow cricket
 
+- **Popular** puts estimated fan interest first. It uses [Wikimedia pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for teams and competitions, match stage, ESPN featured events and live score availability. Broadcast audience counts are unavailable. Choose **Match time** to see live fixtures first, followed by scheduled games and recent results.
+
 - Open the match centre for yesterday’s results, today’s games and tomorrow’s fixtures. Choose a date, search by team or venue, filter by competition, or star matches on this device.
 - Select a fixture to see the venue, innings, batting and bowling tables and lineups. Select a player to see their career by format.
 - Browse [tournaments](https://cricket-tracker-alpha.vercel.app/tournaments) for major editions and current tours. The [IPL player table](https://cricket-tracker-alpha.vercel.app/tournaments/8048/2026?tab=players) shows batting, bowling and fielding totals, with filters by team and player.
 - Compare live innings by runs and wickets. When live figures are unavailable, the leaderboard identifies recent results separately.
 
-The public match centre combines ESPN daily score panels, season schedules, match summaries and the [ESPNcricinfo RSS feed](https://www.espncricinfo.com/rss/livescores.xml). The app checks the schedule every 45 seconds. The provider and cache can delay updates. Blank scores mean no figures were supplied. If the network fails, the app flags retained results and offers a retry. Leaderboards cover up to 36 live games or six recent games.
+The public match centre combines ESPN daily score panels, season schedules, match summaries and the [ESPNcricinfo RSS feed](https://www.espncricinfo.com/rss/livescores.xml). For live matches missing totals, CricTrack checks public [Cricbuzz](https://www.cricbuzz.com/cricket-match/live-scores) scores. It uses a fallback only when the teams and scheduled time identify a unique fixture. These player links open on Cricbuzz and their figures stay separate from ESPN tournament totals. The app checks the schedule every 45 seconds. The provider and cache can delay updates. Blank scores mean no figures were supplied. If the network fails, the app flags retained results and offers a retry. Leaderboards cover up to 36 live games or six recent games.
 
 ### Player data
 

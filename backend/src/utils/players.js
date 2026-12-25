@@ -67,7 +67,10 @@ async function seriesStats(series, offset, detail) {
   const cards = results
     .map((r) => r.value)
     .filter(
-      (c) => c?.players.length && c.innings.some((i) => i.batters.length),
+      (c) =>
+        !c?.source &&
+        c?.players.length &&
+        c.innings.some((i) => i.batters.length),
     );
   const rows = offset ? [] : recorded.flatMap((m) => gamesById[m.id]);
   const players = aggregate(rows.concat(cards.flatMap((c) => c.players)));
@@ -88,8 +91,15 @@ function searchPlayers(q) {
     .toLowerCase()
     .slice(0, 60);
   if (word.length < 2) return { players: [] };
+  // Cricsheet often uses an initial and a surname (e.g. V Kohli).
+  const parts = word.split(/\s+/);
+  const initialled = parts[0][0] + " " + parts.at(-1);
   const entries = Object.entries(careers().players)
-    .filter(([, p]) => p.name.toLowerCase().includes(word))
+    .filter(
+      ([, p]) =>
+        p.name.toLowerCase().includes(word) ||
+        (parts.length > 1 && p.name.toLowerCase() === initialled),
+    )
     .map(([id, p]) => ({
       id,
       name: p.name,

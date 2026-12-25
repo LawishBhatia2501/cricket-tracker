@@ -1,4 +1,10 @@
 const router = require("express").Router();
+const {
+  liveGames,
+  lookup,
+  parseSecondary,
+  supplement,
+} = require("../utils/secondary");
 const { fixtures, scorecard } = require("../utils/feed");
 
 const { day, parseBoard, panels, mergeFixtures } = require("../utils/schedule");
@@ -55,6 +61,47 @@ const rss = () =>
     ),
   );
 
+// Only try a secondary scorecard when the primary provider reports live play
+// without totals. Keep the original fixture if matching or retrieval fails.
+async function fillScore(match, details = false) {
+  if (
+    match.state !== "live" ||
+    match.teams.some((t) => t.score) ||
+    !match.start
+  )
+    return match;
+  const page = async (path) => {
+    const response = await fetch("https://www.cricbuzz.com/" + path, {
+      signal: AbortSignal.timeout(3200),
+    });
+    if (!response.ok) throw Error("Secondary status " + response.status);
+    return response.text();
+  };
+  try {
+    const games = await cached("secondary-live", 35000, async () => ({
+      games: liveGames(await page("cricket-match/live-scores")),
+    }));
+    const id = lookup(match, games.games);
+    if (!id) return match;
+    const extra = await cached("secondary:" + id, 30000, async () =>
+      parseSecondary(await page("live-cricket-scorecard/" + id), id),
+    );
+    if (extra.stale || games.stale) return match;
+    return supplement(match, extra, details);
+  } catch {
+    return match;
+  }
+}
+async function completeSchedule(boards, backup) {
+  const input = boards.flat();
+  const missing = input
+    .filter((m) => m.state === "live" && !m.teams.some((t) => t.score))
+    .slice(0, 6);
+  const filled = new Map(
+    (await Promise.all(missing.map((m) => fillScore(m)))).map((m) => [m.id, m]),
+  );
+  return mergeFixtures([input.map((m) => filled.get(m.id) || m)], backup);
+}
 async function list(date) {
   const now = Date.now(),
     today = day(now);
@@ -66,7 +113,7 @@ async function list(date) {
   const results = await Promise.allSettled(sources);
   const boards = results.slice(0, dates.length).map((r) => r.value);
   const backup = results[dates.length]?.value;
-  const matches = mergeFixtures(
+  const matches = await completeSchedule(
     boards.map((b) => b?.matches || []),
     backup?.matches,
   );
@@ -82,9 +129,10 @@ async function list(date) {
 const detail = (id) =>
   cached(id, 35000, async () => {
     const path = "/8048/summary?event=" + id + "&lang=en&region=in";
-    return json(base + path)
+    const card = await json(base + path)
       .then((d) => scorecard(d, id))
       .catch(() => json(web + path).then((d) => scorecard(d, id)));
+    return fillScore(card, true);
   });
 const series = (id, year) =>
   cached("series:" + id + "/" + year, 60000, async () => {
@@ -101,15 +149,18 @@ const series = (id, year) =>
         throw Error("No season");
       return {
         name: league.name || matches[0].competition,
+        partial: data.events.length > matches.length,
         year,
-        matches: mergeFixtures([matches]),
+        matches,
         updated: Date.now(),
       };
     };
     try {
-      return await json(web + query)
+      const result = await json(web + query)
         .then(parse)
         .catch(() => json(base + query).then(parse));
+      result.matches = await completeSchedule([result.matches]);
+      return result;
     } catch {
       // Some small competitions are available in the daily panels only.
       const feed = await list();

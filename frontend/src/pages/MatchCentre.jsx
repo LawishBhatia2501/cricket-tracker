@@ -9,6 +9,8 @@ import {
 } from "react-router-dom";
 import {
   ArrowRight,
+  TrendingUp,
+  Clock3,
   ArrowLeft,
   ChevronRight,
   Plus,
@@ -113,7 +115,11 @@ function State({ state }) {
 function Lead({ match }) {
   const feed = useFeed(match ? "/" + match.id : null);
   if (!match) return null;
-  const card = feed.data || match;
+  const card =
+    feed.data &&
+    (!match.teams.some((t) => t.score) || feed.data.teams.some((t) => t.score))
+      ? feed.data
+      : match;
   const current = card.innings?.at(-1);
   return (
     <Link className="ct-hero" to={"/match/" + match.id}>
@@ -215,12 +221,17 @@ function Rankings({ compact = false, card }) {
           <div className="ct-empty">No player figures published yet.</div>
         ) : (
           rows.slice(0, compact ? 4 : 25).map((p, i) => {
-            const Tag = Link;
+            const external = card && String(p.id).startsWith("cb-");
+            const Tag = external ? "a" : Link;
             return (
               <Tag
                 key={[p.matchId, p.period, p.id].join("-")}
-                to={card ? "/player/" + p.id : "/match/" + p.matchId}
-                state={card ? { player: p } : undefined}
+                {...(external
+                  ? { href: p.profile, target: "_blank", rel: "noreferrer" }
+                  : {
+                      to: card ? "/player/" + p.id : "/match/" + p.matchId,
+                      state: card ? { player: p } : undefined,
+                    })}
                 className="ct-rank"
               >
                 <small>{String(i + 1).padStart(2, "0")}</small>
@@ -257,13 +268,18 @@ function dateLabel(value) {
       })
     : "";
 }
-function Fixture({ match, saved, toggle }) {
+function Fixture({ match, saved, toggle, rank }) {
   return (
     <article className="ct-panel ct-card">
       <Link to={"/match/" + match.id}>
         <div className="ct-cardtop">
           <State state={match.state} />
           <small>{dateLabel(match.start)}</small>
+          {rank && (
+            <span className="ct-toprank">
+              <TrendingUp size={12} /> #{rank}
+            </span>
+          )}
         </div>
         <div className="ct-league">
           {match.competition || match.description || "Cricket"}
@@ -319,18 +335,13 @@ function Scores({ season = false }) {
       return [];
     }
   });
-  const matches = feed.data?.matches || [];
+  const [order, changeOrder] = useState("popular");
+  const popular = order === "popular";
+  const matches = [...(feed.data?.matches || [])];
+  if (!popular) matches.sort((a, b) => a.scheduleOrder - b.scheduleOrder);
   const live = matches.filter((m) => m.state === "live");
   const lead =
-    live.find((m) => saved.includes(m.id)) ||
-    live.find((m) => m.teams.some((t) => t.score)) ||
-    matches.find(
-      (m) =>
-        m.state === "recent" &&
-        ["T20I", "ODI", "Test"].includes(m.format) &&
-        m.teams.some((t) => t.score),
-    ) ||
-    matches.find((m) => m.state === "recent" && m.teams.some((t) => t.score)) ||
+    matches.find((m) => m.state !== "live" || m.teams.some((t) => t.score)) ||
     matches[0];
   const competitions = [
     ...new Set(matches.map((m) => m.competition).filter(Boolean)),
@@ -415,8 +426,7 @@ function Scores({ season = false }) {
       <Message feed={feed}>
         {feed.data?.partial && (
           <p className="ct-alert">
-            Full schedule delayed. Showing fixtures from the current match
-            centre.
+            Only part of this schedule is available from the provider.
           </p>
         )}
         {stats ? (
@@ -434,16 +444,22 @@ function Scores({ season = false }) {
                   <Rankings compact />
                 </div>
               )}
-            {!season && live.some((m) => !m.teams.some((t) => t.score)) && (
-              <p className="ct-pending">
-                Live coverage is pending for{" "}
-                {live
-                  .filter((m) => !m.teams.some((t) => t.score))
-                  .map((m) => m.teams.map((t) => t.name).join(" vs "))
-                  .join(", ")}
-                . Scores refresh automatically.
-              </p>
-            )}
+            {!season &&
+              shown
+                .filter((m) => m.state === "live")
+                .some((m) => !m.teams.some((t) => t.score)) && (
+                <p className="ct-pending">
+                  Live coverage is pending for{" "}
+                  {shown
+                    .filter(
+                      (m) =>
+                        m.state === "live" && !m.teams.some((t) => t.score),
+                    )
+                    .map((m) => m.teams.map((t) => t.name).join(" vs "))
+                    .join(", ")}
+                  . Scores refresh automatically.
+                </p>
+              )}
             <div className="ct-tools">
               <div className="ct-filter">
                 {Object.entries(labels).map(([key, label]) => (
@@ -481,21 +497,56 @@ function Scores({ season = false }) {
                 />
               </label>
             </div>
-            <div className="ct-count">
+            <div className="ct-order">
+              <div
+                className="ct-segment"
+                role="group"
+                aria-label="Sort matches"
+              >
+                <button
+                  aria-pressed={popular}
+                  onClick={() => changeOrder("popular")}
+                >
+                  <TrendingUp size={15} />
+                  Popular
+                </button>
+                <button
+                  aria-pressed={!popular}
+                  onClick={() => changeOrder("time")}
+                >
+                  <Clock3 size={14} />
+                  Match time
+                </button>
+              </div>
               <span>
                 {shown.length} {shown.length === 1 ? "match" : "matches"}
               </span>
-              {(competition || season) && shown[0]?.series && (
+              {popular && (
+                <details>
+                  <summary>How we rank</summary>
+                  <p>
+                    We estimate fan interest using worldwide views of English
+                    Wikipedia team and competition pages from Dec 2025 to Nov
+                    2026, where available. Live scores, internationals and
+                    knockout games get more weight. Broadcast viewer counts are
+                    unavailable.
+                  </p>
+                </details>
+              )}
+            </div>
+            {(competition || season) && shown[0]?.series && (
+              <div className="ct-count">
                 <Link to={"/tournaments/" + shown[0].series + "?tab=players"}>
                   Tournament player stats <ChevronRight size={14} />
                 </Link>
-              )}
-            </div>
+              </div>
+            )}
             <div className="ct-grid">
-              {shown.map((m) => (
+              {shown.map((m, i) => (
                 <Fixture
                   key={m.id}
                   match={m}
+                  rank={popular && i < 3 ? i + 1 : null}
                   saved={saved.includes(m.id)}
                   toggle={() => toggle(m.id)}
                 />
@@ -604,6 +655,12 @@ function Details() {
               <small>Checked {stamp(card.updated)}</small>
             </div>
           </div>
+          {card.source && (
+            <p className="ct-sub">
+              Live scorecard from Cricbuzz. Player links open their profiles
+              there.
+            </p>
+          )}
           {card.series && (
             <Link
               className="ct-morestats"
@@ -676,12 +733,13 @@ function Details() {
           <a
             className="ct-source"
             href={
+              card.source ||
               "https://www.espncricinfo.com/ci/engine/match/" + id + ".html"
             }
             target="_blank"
             rel="noreferrer"
           >
-            Open at ESPNcricinfo ↗
+            Open at {card.source ? "Cricbuzz" : "ESPNcricinfo"} ↗
           </a>
         </>
       )}
@@ -817,8 +875,8 @@ export default function MatchCentre({ page = "scores" }) {
         <footer>
           {page !== "quick" && (
             <span>
-              Scores via ESPNcricinfo and ESPN. Coverage varies and updates may
-              be delayed.
+              Scores via ESPN, ESPNcricinfo and Cricbuzz. Coverage varies and
+              updates may be delayed.
             </span>
           )}
           <Link to="/about">About CricTrack</Link>

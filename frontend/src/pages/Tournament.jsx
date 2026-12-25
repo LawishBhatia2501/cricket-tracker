@@ -46,6 +46,19 @@ export function SeriesRail() {
   );
 }
 export function PlayerLink({ player, scope }) {
+  if (String(player.id).startsWith("cb-"))
+    return player.profile ? (
+      <a
+        className="ct-person"
+        target="_blank"
+        rel="noreferrer"
+        href={player.profile}
+      >
+        {player.name} ↗
+      </a>
+    ) : (
+      player.name
+    );
   return player.id ? (
     <Link
       className="ct-person"
@@ -370,11 +383,14 @@ export function PlayerStats({ series, name }) {
       : mode === "Bowling"
         ? (a, b) => b.wickets - a.wickets || a.conceded - b.conceded
         : (a, b) => b.catches + b.stumpings - a.catches - a.stumpings;
+  const words = q.trim().toLowerCase().split(/\s+/);
   const rows = players
     .filter(
       (p) =>
         (!team || p.team === team) &&
-        p.name.toLowerCase().includes(q.trim().toLowerCase()),
+        (p.name.toLowerCase().includes(q.trim().toLowerCase()) ||
+          (words.length > 1 &&
+            p.name.toLowerCase() === words[0][0] + " " + words.at(-1))),
     )
     .sort(sort);
   return (

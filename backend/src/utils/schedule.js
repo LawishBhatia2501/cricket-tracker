@@ -1,3 +1,4 @@
+const { popularFirst } = require("./interest");
 const day = (time) => new Date(time).toISOString().slice(0, 10);
 const states = { in: "live", pre: "upcoming", post: "recent" };
 
@@ -5,8 +6,10 @@ function parseBoard(board, seriesId, season) {
   const league = board.leagues?.[0] || {};
   const matches = [];
   for (const event of board.events || []) {
+    // The WTC season includes bilateral tours that have their own season years.
     if (
       season &&
+      (!event.season?.type || String(event.season.type) === String(seriesId)) &&
       event.season?.year &&
       String(event.season.year) !== String(season)
     )
@@ -29,6 +32,7 @@ function parseBoard(board, seriesId, season) {
     const year = season || event.season?.year || board.season?.year;
     matches.push({
       id: String(event.id),
+      topEvent: event.isTopEvent === true,
       teams,
       state,
       start: game.date || event.date,
@@ -68,15 +72,17 @@ function mergeFixtures(days, rss = []) {
       byId.set(row.id, { ...match, teams: row.teams, state: "live" });
   }
   const order = { live: 0, upcoming: 1, recent: 2 };
-  return [...byId.values()].sort(
-    (a, b) =>
-      order[a.state] - order[b.state] ||
-      (a.state === "live"
-        ? Number(b.teams.some((t) => t.score)) -
-          Number(a.teams.some((t) => t.score))
-        : 0) ||
-      (a.state === "recent" ? -1 : 1) *
-        (a.start || "").localeCompare(b.start || ""),
+  return popularFirst(
+    [...byId.values()].sort(
+      (a, b) =>
+        order[a.state] - order[b.state] ||
+        (a.state === "live"
+          ? Number(b.teams.some((t) => t.score)) -
+            Number(a.teams.some((t) => t.score))
+          : 0) ||
+        (a.state === "recent" ? -1 : 1) *
+          (a.start || "").localeCompare(b.start || ""),
+    ),
   );
 }
 

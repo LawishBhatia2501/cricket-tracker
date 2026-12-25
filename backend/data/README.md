@@ -14,3 +14,9 @@ curl -fL https://cricsheet.org/downloads/all_json.zip -o /tmp/crictrack-matches.
 curl -fL https://cricsheet.org/register/people.csv -o /tmp/crictrack-people.csv
 python3 backend/scripts/archive.py /tmp/crictrack-matches.zip /tmp/crictrack-people.csv
 ```
+
+## Interest estimates
+
+The [Popular sort](../src/utils/interest.js) uses a separate snapshot of [Wikimedia user pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for English Wikipedia team and tournament articles. These are worldwide page requests, not unique viewers of cricket broadcasts. The snapshot covers the last 12 complete months at generation time. For renamed pages the generator uses the largest count among known aliases. The scoring function also weights active games with scores, international fixtures, featured events and knockout rounds. Missing titles add no weight. Schedule order breaks ties.
+
+Run `python3 backend/scripts/interest.py` to refresh `interest.json` offline. Update the date range in the match centre disclosure when refreshing the snapshot.

@@ -79,3 +79,34 @@ test("fans can recover from an empty response and search a tournament on mobile"
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
 });
+
+test("popular order can be switched to match time without losing results", async ({
+  page,
+}) => {
+  const match = (id, name, scheduleOrder) => ({
+    id,
+    teams: [{ name }, { name: "Away" }],
+    state: "upcoming",
+    scheduleOrder,
+  });
+  const first = match("123456", "Popular team", 1);
+  const second = match("123457", "Early team", 0);
+  await page.route(/\/api\/cricket/, (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        matches: [first, second],
+        updated: Date.now(),
+        ...first,
+      },
+    }),
+  );
+  await page.goto("/");
+  const cards = page.locator(".ct-card");
+  await expect(cards.first()).toContainText("Popular team");
+  await page.getByRole("button", { name: "Match time" }).click();
+  await expect(cards.first()).toContainText("Early team");
+  await page.getByRole("button", { name: "Popular", exact: true }).click();
+  await expect(cards.first()).toContainText("Popular team");
+  await expect(cards).toHaveCount(2);
+});

@@ -34,6 +34,7 @@ function App() {
         <Route path="/tournaments" element={<MatchCentre page="tournaments" />} />
         <Route path="/tournaments/:league/:year" element={<MatchCentre page="series" />} />
         <Route path="/player/:id" element={<MatchCentre page="player" />} />
+        <Route path="/rankings" element={<MatchCentre page="rankings" />} />
         <Route path="/leaders" element={<MatchCentre page="leaders" />} />
         <Route path="/quick" element={<RequireAuth><MatchCentre page="quick" /></RequireAuth>} />
         <Route path="/about" element={<LandingPage />} />

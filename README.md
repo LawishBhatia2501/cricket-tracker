@@ -6,13 +6,13 @@
 
 Follow live cricket and score your own games, from the first delivery to the final result.
 
-[**Live scores**](https://cricket-tracker-alpha.vercel.app/) · [**Tournaments & players**](https://cricket-tracker-alpha.vercel.app/tournaments) · [**Leaderboards**](https://cricket-tracker-alpha.vercel.app/leaders) · [**Score a match**](https://cricket-tracker-alpha.vercel.app/quick)
+[**Live scores**](https://cricket-tracker-alpha.vercel.app/) · [**Tournaments & players**](https://cricket-tracker-alpha.vercel.app/tournaments) · [**ICC rankings**](https://cricket-tracker-alpha.vercel.app/rankings) · [**Score a match**](https://cricket-tracker-alpha.vercel.app/quick)
 
 [![CricTrack CI](https://github.com/LawishBhatia2501/cricket-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LawishBhatia2501/cricket-tracker/actions/workflows/ci.yml)
 
 </div>
 
-![Match centre showing live scores, a featured game, and the leading batters](docs/match-centre.png)
+![Match centre showing three featured matches and ICC Test batting rankings](docs/match-centre.png)
 
 ## About the project
 
@@ -22,14 +22,17 @@ CricTrack lets fans open a live scorecard and see who leads on runs or wickets. 
 
 - **Popular** puts estimated fan interest first. It uses [Wikimedia pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for teams and competitions, match stage, ESPN featured events and live score availability. Broadcast audience counts are unavailable. Choose **Match time** to see live fixtures first, followed by scheduled games and recent results.
 
-- Open the match centre for yesterday’s results, today’s games and tomorrow’s fixtures. Choose a date, search by team or venue, filter by competition, or star matches on this device.
+- The match centre highlights three popular games within the first 12 fixtures. **See more** opens the rest of yesterday’s results, today’s games and tomorrow’s fixtures. Choose a date, search by team or venue, filter by competition, or star matches on this device.
 - Select a fixture to see the venue, innings, batting and bowling tables and lineups. Select a player to see their career by format.
 - Browse [tournaments](https://cricket-tracker-alpha.vercel.app/tournaments) for major editions and current tours. The [IPL player table](https://cricket-tracker-alpha.vercel.app/tournaments/8048/2026?tab=players) shows batting, bowling and fielding totals, with filters by team and player.
-- Compare live innings by runs and wickets. When live figures are unavailable, the leaderboard identifies recent results separately.
+- Browse [ICC player rankings](https://cricket-tracker-alpha.vercel.app/rankings) for batters, bowlers and all-rounders. The homepage shows the top five places. The full table includes everyone tied for the top ten. Men’s rankings cover Tests, ODIs and T20Is. Women’s rankings cover ODIs and T20Is.
+- Compare [match leaders](https://cricket-tracker-alpha.vercel.app/leaders) by runs and wickets. When live figures are unavailable, the leaderboard identifies recent results separately.
 
 The public match centre combines ESPN daily score panels, season schedules, match summaries and the [ESPNcricinfo RSS feed](https://www.espncricinfo.com/rss/livescores.xml). For live matches missing totals, CricTrack checks public [Cricbuzz](https://www.cricbuzz.com/cricket-match/live-scores) scores. It uses a fallback only when the teams and scheduled time identify a unique fixture. These player links open on Cricbuzz and their figures stay separate from ESPN tournament totals. The app checks the schedule every 45 seconds. The provider and cache can delay updates. Blank scores mean no figures were supplied. If the network fails, the app flags retained results and offers a retry. Leaderboards cover up to 36 live games or six recent games.
 
 ### Player data
+
+CricTrack checks [Cricbuzz’s ICC rankings](https://www.cricbuzz.com/cricket-stats/icc-rankings/men/batting) and caches each division and role for an hour. The displayed date records when CricTrack checked the table. If the source fails, the page labels the [saved rankings](backend/data/README.md#icc-rankings) and shows their original retrieval date. Ranked players link to their Cricbuzz profiles.
 
 The [career archive](backend/data/README.md) contains information from [Cricsheet](https://cricsheet.org/) under the [ODC Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/). Its 21 December 2026 snapshot covers 23,661 matches and 14,116 linked players. Coverage varies by player and competition. Career totals exclude missing games and can differ from official records. The tournament tables combine archived performances with published ESPN figures and show how many started matches contributed. Public statistics are separate from private group scoring.
 

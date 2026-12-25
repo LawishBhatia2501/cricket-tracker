@@ -25,6 +25,7 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useActiveGroup } from "../context/ActiveGroupContext";
 import { API_BASE_URL } from "../services/api";
+import { IccRankings } from "./IccRankings";
 import { Message } from "./FeedMessage";
 import { useFeed } from "./useFeed";
 import {
@@ -65,7 +66,7 @@ function Header() {
           <NavLink to="/tournaments">
             <Trophy size={16} /> Tournaments
           </NavLink>
-          <NavLink to="/leaders">Leaders</NavLink>
+          <NavLink to="/rankings">Rankings</NavLink>
           <Link to="/view">My matches</Link>
         </nav>
         <div className="ct-actions">
@@ -112,63 +113,75 @@ function State({ state }) {
     </span>
   );
 }
-function Lead({ match }) {
+function Lead({ match, saved, toggle }) {
   const feed = useFeed(match ? "/" + match.id : null);
   if (!match) return null;
   const card =
-    feed.data &&
+    feed.data?.teams?.length &&
     (!match.teams.some((t) => t.score) || feed.data.teams.some((t) => t.score))
       ? feed.data
       : match;
   const current = card.innings?.at(-1);
   return (
-    <Link className="ct-hero" to={"/match/" + match.id}>
-      <div className="ct-line">
-        <State state={card.state} />
-        <span>{match.competition || card.competition || "Featured match"}</span>
-      </div>
-      <div className="ct-score">
-        {card.teams.map((t) => (
-          <div key={t.name}>
-            <Mark name={t.name} />
-            <strong>{t.name}</strong>
-            <b>{t.score?.split(" (")[0] || "—"}</b>
-            {t.batting && <i />}
-          </div>
-        ))}
-      </div>
-      <div className="ct-situation">
-        {card.state === "recent" && card.summary ? (
-          card.summary
-        ) : current ? (
-          <>
-            <strong>{current.overs} overs</strong>
-            {current.rate != null && (
-              <span>CRR {Number(current.rate).toFixed(2)}</span>
-            )}
-          </>
-        ) : card.state === "live" ? (
-          "Awaiting the first reported score"
-        ) : (
-          dateLabel(card.start) || card.summary || "Match centre"
-        )}
-      </div>
-      <div className="ct-bottom">
-        <span>
-          {card.state === "upcoming" ? "Match details" : "View scorecard"}{" "}
-          <ArrowRight size={16} />
-        </span>
-        {card.venue && (
-          <small>
-            <MapPin size={13} />
-            {card.venue}
-          </small>
-        )}
-      </div>
-    </Link>
+    <article className="ct-main-pick">
+      <Link className="ct-hero" to={"/match/" + match.id}>
+        <div className="ct-line">
+          <span className="ct-toprank">
+            <TrendingUp size={14} /> #1
+          </span>
+          <State state={card.state} />
+          <span>
+            {match.competition || card.competition || "Featured match"}
+          </span>
+        </div>
+        <div className="ct-score">
+          {card.teams.map((t) => (
+            <div key={t.name}>
+              <Mark name={t.name} />
+              <strong>{t.name}</strong>
+              <b>{t.score?.split(" (")[0] || "—"}</b>
+              {t.batting && <i />}
+            </div>
+          ))}
+        </div>
+        <div className="ct-situation">
+          {card.state === "recent" && card.summary ? (
+            card.summary
+          ) : current ? (
+            <>
+              <strong>{current.overs} overs</strong>
+              {current.rate != null && (
+                <span>CRR {Number(current.rate).toFixed(2)}</span>
+              )}
+            </>
+          ) : card.state === "live" ? (
+            card.teams.some((t) => t.score) ? (
+              card.summary || "Live scores"
+            ) : (
+              "Awaiting the first reported score"
+            )
+          ) : (
+            dateLabel(card.start) || card.summary || "Match centre"
+          )}
+        </div>
+        <div className="ct-bottom">
+          <span>
+            {card.state === "upcoming" ? "Match details" : "View scorecard"}{" "}
+            <ArrowRight size={16} />
+          </span>
+          {card.venue && (
+            <small>
+              <MapPin size={13} />
+              {card.venue}
+            </small>
+          )}
+        </div>
+      </Link>
+      <StarMatch match={match} saved={saved} toggle={toggle} />
+    </article>
   );
 }
-function Rankings({ compact = false, card }) {
+function MatchLeaders({ card }) {
   const [mode, choose] = useState("batters");
   const feed = useFeed(card ? null : "/leaders");
   const batting = mode === "batters";
@@ -182,25 +195,16 @@ function Rankings({ compact = false, card }) {
     );
   const rows = local || feed.data?.[mode] || [];
   return (
-    <section className={"ct-panel ct-leaders " + (compact ? "mini" : "")}>
+    <section className="ct-panel ct-leaders">
       <div className="ct-line">
         <h2>
           <Trophy size={19} />
           {card
             ? "Match leaders"
-            : compact
-              ? recent
-                ? "Recent leaders"
-                : "Live leaders"
-              : recent
-                ? "Recent leaderboards"
-                : "Live leaderboards"}
+            : recent
+              ? "Recent leaderboards"
+              : "Live leaderboards"}
         </h2>
-        {compact && (
-          <Link to="/leaders">
-            View all <ChevronRight size={14} />
-          </Link>
-        )}
       </div>
       <div className="ct-segment">
         {["batters", "bowlers"].map((m) => (
@@ -210,7 +214,7 @@ function Rankings({ compact = false, card }) {
         ))}
       </div>
       <Message feed={card ? { data: card } : feed}>
-        {!compact && !card && (
+        {!card && (
           <p className="ct-sub">
             Individual innings from {feed.data?.available} of {feed.data?.total}{" "}
             {recent ? "recent" : "live"} matches with published figures. Select
@@ -220,7 +224,7 @@ function Rankings({ compact = false, card }) {
         {!rows.length ? (
           <div className="ct-empty">No player figures published yet.</div>
         ) : (
-          rows.slice(0, compact ? 4 : 25).map((p, i) => {
+          rows.slice(0, 25).map((p, i) => {
             const external = card && String(p.id).startsWith("cb-");
             const Tag = external ? "a" : Link;
             return (
@@ -239,13 +243,10 @@ function Rankings({ compact = false, card }) {
                 <div>
                   <strong>{p.name}</strong>
                   <span>
-                    {p.team}
-                    {!compact && " · Innings " + p.period}
+                    {p.team}· Innings {p.period}
                   </span>
                 </div>
-                {!compact && (
-                  <span>{batting ? p.balls + " balls" : p.overs + " ov"}</span>
-                )}
+                <span>{batting ? p.balls + " balls" : p.overs + " ov"}</span>
                 <b>
                   {batting ? p.runs : p.wickets}
                   <small>{batting ? "runs" : "wkts"}</small>
@@ -267,6 +268,20 @@ function dateLabel(value) {
         minute: "2-digit",
       })
     : "";
+}
+function StarMatch({ match, saved, toggle }) {
+  return (
+    <button
+      className="ct-star"
+      aria-label={
+        (saved ? "Unsave " : "Save ") + match.teams[0].name + " match"
+      }
+      aria-pressed={saved}
+      onClick={toggle}
+    >
+      <Star size={17} fill={saved ? "currentColor" : "none"} />
+    </button>
+  );
 }
 function Fixture({ match, saved, toggle, rank }) {
   return (
@@ -304,18 +319,11 @@ function Fixture({ match, saved, toggle, rank }) {
           <ArrowRight size={15} />
         </div>
       </Link>
-      <button
-        aria-label={
-          (saved ? "Unsave " : "Save ") + match.teams[0].name + " match"
-        }
-        aria-pressed={saved}
-        onClick={toggle}
-      >
-        <Star size={17} fill={saved ? "currentColor" : "none"} />
-      </button>
+      <StarMatch match={match} saved={saved} toggle={toggle} />
     </article>
   );
 }
+const previewSize = 12;
 function Scores({ season = false }) {
   const { league, year } = useParams();
   const [params, update] = useSearchParams();
@@ -335,14 +343,12 @@ function Scores({ season = false }) {
       return [];
     }
   });
+  const [expanded, expand] = useState(false);
   const [order, changeOrder] = useState("popular");
   const popular = order === "popular";
   const matches = [...(feed.data?.matches || [])];
   if (!popular) matches.sort((a, b) => a.scheduleOrder - b.scheduleOrder);
   const live = matches.filter((m) => m.state === "live");
-  const lead =
-    matches.find((m) => m.state !== "live" || m.teams.some((t) => t.score)) ||
-    matches[0];
   const competitions = [
     ...new Set(matches.map((m) => m.competition).filter(Boolean)),
   ];
@@ -359,6 +365,17 @@ function Scores({ season = false }) {
         ...m.teams.flatMap((t) => [t.name, t.abbr]),
       ].some((s) => s?.toLowerCase().includes(query)),
   );
+  const visible = season || expanded ? shown : shown.slice(0, previewSize);
+  const featured =
+    !season && popular && !date && !query && !competition && filter === "all";
+  const picks = featured ? visible.slice(0, 3) : [];
+  function matchProps(match) {
+    return {
+      match,
+      saved: saved.includes(match.id),
+      toggle: () => toggle(match.id),
+    };
+  }
   function toggle(id) {
     const next = saved.includes(id)
       ? saved.filter((x) => x !== id)
@@ -400,6 +417,7 @@ function Scores({ season = false }) {
               min="2000-01-01"
               max="2099-12-31"
               onChange={(e) => {
+                expand(false);
                 update(e.target.value ? { date: e.target.value } : {});
                 choose("");
                 select("all");
@@ -410,6 +428,7 @@ function Scores({ season = false }) {
           {date ? (
             <button
               onClick={() => {
+                expand(false);
                 update({});
                 select("all");
                 search("");
@@ -423,6 +442,7 @@ function Scores({ season = false }) {
           )}
         </div>
       )}
+      {!season && !date && feed.error && !feed.data && <IccRankings compact />}
       <Message feed={feed}>
         {feed.data?.partial && (
           <p className="ct-alert">
@@ -433,40 +453,16 @@ function Scores({ season = false }) {
           <PlayerStats series={series} name={feed.data?.name} />
         ) : (
           <>
-            {lead &&
-              !season &&
-              !date &&
-              !query &&
-              !competition &&
-              filter === "all" && (
-                <div className="ct-feature">
-                  <Lead match={lead} />
-                  <Rankings compact />
-                </div>
-              )}
-            {!season &&
-              shown
-                .filter((m) => m.state === "live")
-                .some((m) => !m.teams.some((t) => t.score)) && (
-                <p className="ct-pending">
-                  Live coverage is pending for{" "}
-                  {shown
-                    .filter(
-                      (m) =>
-                        m.state === "live" && !m.teams.some((t) => t.score),
-                    )
-                    .map((m) => m.teams.map((t) => t.name).join(" vs "))
-                    .join(", ")}
-                  . Scores refresh automatically.
-                </p>
-              )}
             <div className="ct-tools">
               <div className="ct-filter">
                 {Object.entries(labels).map(([key, label]) => (
                   <button
                     aria-pressed={key === filter}
                     key={key}
-                    onClick={() => select(key)}
+                    onClick={() => {
+                      expand(false);
+                      select(key);
+                    }}
                   >
                     {key === "saved" && <Star size={13} />}
                     {label}
@@ -479,7 +475,10 @@ function Scores({ season = false }) {
                   className="ct-select"
                   aria-label="Filter tournament"
                   value={competition}
-                  onChange={(e) => choose(e.target.value)}
+                  onChange={(e) => {
+                    expand(false);
+                    choose(e.target.value);
+                  }}
                 >
                   <option value="">All tournaments</option>
                   {competitions.map((name) => (
@@ -493,7 +492,10 @@ function Scores({ season = false }) {
                   placeholder="Team, series or venue"
                   aria-label="Search teams"
                   value={q}
-                  onChange={(e) => search(e.target.value)}
+                  onChange={(e) => {
+                    expand(false);
+                    search(e.target.value);
+                  }}
                 />
               </label>
             </div>
@@ -505,20 +507,27 @@ function Scores({ season = false }) {
               >
                 <button
                   aria-pressed={popular}
-                  onClick={() => changeOrder("popular")}
+                  onClick={() => {
+                    expand(false);
+                    changeOrder("popular");
+                  }}
                 >
                   <TrendingUp size={15} />
                   Popular
                 </button>
                 <button
                   aria-pressed={!popular}
-                  onClick={() => changeOrder("time")}
+                  onClick={() => {
+                    expand(false);
+                    changeOrder("time");
+                  }}
                 >
                   <Clock3 size={14} />
                   Match time
                 </button>
               </div>
               <span>
+                {visible.length < shown.length && visible.length + " of "}
                 {shown.length} {shown.length === 1 ? "match" : "matches"}
               </span>
               {popular && (
@@ -541,17 +550,55 @@ function Scores({ season = false }) {
                 </Link>
               </div>
             )}
-            <div className="ct-grid">
-              {shown.map((m, i) => (
+            {featured && (
+              <div className="ct-feature">
+                <section className="ct-picks" aria-label="Featured matches">
+                  {picks.length === 3 ? (
+                    <>
+                      <Lead {...matchProps(picks[0])} />
+                      {picks.slice(1).map((match, i) => (
+                        <Fixture
+                          key={match.id}
+                          {...matchProps(match)}
+                          rank={i + 2}
+                        />
+                      ))}
+                    </>
+                  ) : (
+                    picks.map((m, i) => (
+                      <Fixture key={m.id} {...matchProps(m)} rank={i + 1} />
+                    ))
+                  )}
+                </section>
+                <IccRankings compact />
+              </div>
+            )}
+            <div className="ct-grid" id="fixture-list">
+              {visible.slice(picks.length).map((m, i) => (
                 <Fixture
                   key={m.id}
-                  match={m}
-                  rank={popular && i < 3 ? i + 1 : null}
-                  saved={saved.includes(m.id)}
-                  toggle={() => toggle(m.id)}
+                  {...matchProps(m)}
+                  rank={!featured && popular && i < 3 ? i + 1 : null}
                 />
               ))}
             </div>
+            {!season && shown.length > previewSize && (
+              <button
+                className="ct-show"
+                aria-expanded={expanded}
+                aria-controls="fixture-list"
+                onClick={() => {
+                  expand(!expanded);
+                  if (expanded)
+                    document.querySelector(".ct-order")?.scrollIntoView();
+                }}
+              >
+                {expanded
+                  ? "Show fewer"
+                  : "See more (" + (shown.length - previewSize) + ")"}
+                <ChevronRight size={16} />
+              </button>
+            )}
             {!shown.length && (
               <div className="ct-empty">
                 {!matches.length
@@ -697,7 +744,7 @@ function Details() {
                   </p>
                 )}
               </section>
-              <Rankings card={card} />
+              <MatchLeaders card={card} />
             </div>
           ) : (
             <p className="ct-empty">
@@ -868,7 +915,9 @@ export default function MatchCentre({ page = "scores" }) {
         ) : page === "match" ? (
           <Details />
         ) : page === "leaders" ? (
-          <Rankings />
+          <MatchLeaders />
+        ) : page === "rankings" ? (
+          <IccRankings />
         ) : (
           <Scores />
         )}

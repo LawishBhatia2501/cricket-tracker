@@ -40,7 +40,10 @@ export function useFeed(path) {
           }));
       }
       if (!stopped && !/^\/(player|players|bio)\b/.test(path))
-        timer = setTimeout(update, 45000);
+        timer = setTimeout(
+          update,
+          path.startsWith("/rankings/") ? 3600000 : 45000,
+        );
     }
     update();
     return () => {

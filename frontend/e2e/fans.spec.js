@@ -110,3 +110,116 @@ test("popular order can be switched to match time without losing results", async
   await expect(cards.first()).toContainText("Popular team");
   await expect(cards).toHaveCount(2);
 });
+
+test("three featured fixtures count towards twelve and the entire schedule stays searchable", async ({
+  page,
+}) => {
+  const matches = Array.from({ length: 17 }, (_, i) => ({
+    id: String(200000 + i),
+    teams: [{ name: "Home " + (i + 1) }, { name: "Away" }],
+    state: "upcoming",
+    scheduleOrder: 16 - i,
+  }));
+  const calls = [];
+  await page.route(/\/api\/cricket/, async (route) => {
+    const path = new URL(route.request().url()).pathname.replace(
+      "/api/cricket",
+      "",
+    );
+    calls.push(path);
+    const payload =
+      path === "" ? { matches } : matches.find((m) => "/" + m.id === path);
+    await route.fulfill({
+      json: { success: true, updated: Date.now(), ...payload },
+    });
+  });
+  await page.goto("/");
+  const links = page.locator('article > a[href^="/match/"]');
+  await expect(links).toHaveCount(12);
+  await expect(
+    page.getByLabel("Featured matches").getByRole("link"),
+  ).toHaveCount(3);
+  await expect(page.getByText("12 of 17 matches")).toBeVisible();
+  await page.getByRole("button", { name: "See more (5)" }).click();
+  await expect(links).toHaveCount(17);
+  expect(
+    await links.evaluateAll((els) => els.map((el) => el.getAttribute("href"))),
+  ).toEqual(matches.map((m) => "/match/" + m.id));
+  await page.getByRole("button", { name: "Show fewer" }).click();
+  await expect(links).toHaveCount(12);
+  await page.getByLabel("Search teams").fill("Home 17");
+  await expect(links).toHaveCount(1);
+  await expect(links).toContainText("Home 17");
+  await page.getByLabel("Search teams").clear();
+  await page.getByRole("button", { name: "Match time" }).click();
+  await expect(links.first()).toContainText("Home 17");
+  expect(calls).not.toContain("/leaders");
+});
+
+test("ICC preview and full rankings switch divisions, roles and international formats", async ({
+  page,
+}) => {
+  const labels = {
+    batting: "Batters",
+    bowling: "Bowlers",
+    "all-rounder": "All-rounders",
+  };
+  const names = { test: "Tests", odi: "ODIs", t20i: "T20Is" };
+  await page.route(/\/api\/cricket/, async (route) => {
+    const [division, role] = new URL(route.request().url()).pathname
+      .split("/")
+      .slice(-2);
+    const formats = {};
+    for (const format of Object.keys(names)) {
+      if (division === "women" && format === "test") continue;
+      formats[format] = Array.from({ length: 10 }, (_, i) => ({
+        id: i + 1,
+        name: [division, role, format, i + 1].join(" "),
+        country: "England",
+        rank: i + 1,
+        rating: 875 - i,
+      }));
+    }
+    await route.fulfill({
+      json: {
+        success: true,
+        matches: [
+          {
+            id: "200000",
+            teams: [{ name: "East" }, { name: "West" }],
+            state: "upcoming",
+          },
+        ],
+        formats,
+        updated: Date.now(),
+      },
+    });
+  });
+  await page.goto("/");
+  const rows = page.locator(".ct-icc tbody tr");
+  await expect(rows).toHaveCount(5);
+  for (const division of ["men", "women"]) {
+    await page.getByLabel("Rankings division").selectOption(division);
+    for (const [role, label] of Object.entries(labels)) {
+      await page.getByRole("button", { name: label, exact: true }).click();
+      for (const [format, name] of Object.entries(names)) {
+        if (division === "women" && format === "test") {
+          await expect(page.getByRole("button", { name })).toHaveCount(0);
+          continue;
+        }
+        await page.getByRole("button", { name, exact: true }).click();
+        await expect(rows.first()).toContainText(
+          [division, role, format, 1].join(" "),
+        );
+      }
+    }
+  }
+  await page.getByRole("link", { name: "Top 10" }).click();
+  await expect(rows).toHaveCount(10);
+  await expect(rows.last()).toContainText("women all-rounder t20i 10");
+  await page.reload();
+  await expect(rows.last()).toContainText("women all-rounder t20i 10");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+});

@@ -4,7 +4,7 @@
 
 # CricTrack
 
-Follow live cricket and score your own games, from the first delivery to the final result.
+Follow live scores, explore ICC player rankings and score your own matches ball by ball.
 
 [**Live scores**](https://cricket-tracker-alpha.vercel.app/) · [**Tournaments & players**](https://cricket-tracker-alpha.vercel.app/tournaments) · [**ICC rankings**](https://cricket-tracker-alpha.vercel.app/rankings) · [**Score a match**](https://cricket-tracker-alpha.vercel.app/quick)
 
@@ -12,27 +12,42 @@ Follow live cricket and score your own games, from the first delivery to the fin
 
 </div>
 
-![Match centre showing three featured matches and ICC Test batting rankings](docs/match-centre.png)
+[![Match centre showing three featured matches and ICC Test batting rankings](docs/match-centre.png)](https://cricket-tracker-alpha.vercel.app/)
 
 ## About the project
 
-CricTrack lets fans open a live scorecard and see who leads on runs or wickets. For your own games, score each delivery and follow the chase on a running scoreboard.
+CricTrack brings live scorecards, tournament stats and international player rankings together. You can also score a local match, track the chase and review player stats with your group.
 
-## Follow cricket
+## Match centre
 
-- **Popular** puts estimated fan interest first. It uses [Wikimedia pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for teams and competitions, match stage, ESPN featured events and live score availability. Broadcast audience counts are unavailable. Choose **Match time** to see live fixtures first, followed by scheduled games and recent results.
+The [homepage](https://cricket-tracker-alpha.vercel.app/) highlights **three popular matches** within the first **12 fixtures**. Choose **See more** for the full schedule from yesterday through tomorrow. Search and filters cover the whole schedule, including matches outside the first 12.
 
-- The match centre highlights three popular games within the first 12 fixtures. **See more** opens the rest of yesterday’s results, today’s games and tomorrow’s fixtures. Choose a date, search by team or venue, filter by competition, or star matches on this device.
-- Select a fixture to see the venue, innings, batting and bowling tables and lineups. Select a player to see their career by format.
-- Browse [tournaments](https://cricket-tracker-alpha.vercel.app/tournaments) for major editions and current tours. The [IPL player table](https://cricket-tracker-alpha.vercel.app/tournaments/8048/2026?tab=players) shows batting, bowling and fielding totals, with filters by team and player.
-- Browse [ICC player rankings](https://cricket-tracker-alpha.vercel.app/rankings) for batters, bowlers and all-rounders. The homepage shows the top five places. The full table includes everyone tied for the top ten. Men’s rankings cover Tests, ODIs and T20Is. Women’s rankings cover ODIs and T20Is.
-- Compare [match leaders](https://cricket-tracker-alpha.vercel.app/leaders) by runs and wickets. When live figures are unavailable, the leaderboard identifies recent results separately.
+- **Popular** estimates fan interest from [Wikimedia pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/), match stage, ESPN featured events and live score availability. Broadcast audience counts are unavailable.
+- **Match time** lists live matches first, then upcoming games and recent results. Choose a date or star a fixture to follow it on this device.
+- Open a scorecard for batting, bowling and lineups. Select a player to see career figures by format or compare [match leaders](https://cricket-tracker-alpha.vercel.app/leaders) by runs and wickets.
+- Browse [tournaments](https://cricket-tracker-alpha.vercel.app/tournaments) for major editions and current tours. The [IPL player table](https://cricket-tracker-alpha.vercel.app/tournaments/8048/2026?tab=players) includes batting, bowling and fielding totals.
 
-The public match centre combines ESPN daily score panels, season schedules, match summaries and the [ESPNcricinfo RSS feed](https://www.espncricinfo.com/rss/livescores.xml). For live matches missing totals, CricTrack checks public [Cricbuzz](https://www.cricbuzz.com/cricket-match/live-scores) scores. It uses a fallback only when the teams and scheduled time identify a unique fixture. These player links open on Cricbuzz and their figures stay separate from ESPN tournament totals. The app checks the schedule every 45 seconds. The provider and cache can delay updates. Blank scores mean no figures were supplied. If the network fails, the app flags retained results and offers a retry. Leaderboards cover up to 36 live games or six recent games.
+## ICC player rankings
+
+The homepage shows the top five places for the selected format and role. Open any table below to see the top ten, including ties. Select a player for their Cricbuzz profile.
+
+| International format | Batters | Bowlers | All-rounders |
+| --- | --- | --- | --- |
+| Men’s Tests | [Batting](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=batting&format=test) | [Bowling](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=bowling&format=test) | [All-rounders](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=all-rounder&format=test) |
+| Men’s ODIs | [Batting](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=batting&format=odi) | [Bowling](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=bowling&format=odi) | [All-rounders](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=all-rounder&format=odi) |
+| Men’s T20Is | [Batting](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=batting&format=t20i) | [Bowling](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=bowling&format=t20i) | [All-rounders](https://cricket-tracker-alpha.vercel.app/rankings?division=men&role=all-rounder&format=t20i) |
+| Women’s ODIs | [Batting](https://cricket-tracker-alpha.vercel.app/rankings?division=women&role=batting&format=odi) | [Bowling](https://cricket-tracker-alpha.vercel.app/rankings?division=women&role=bowling&format=odi) | [All-rounders](https://cricket-tracker-alpha.vercel.app/rankings?division=women&role=all-rounder&format=odi) |
+| Women’s T20Is | [Batting](https://cricket-tracker-alpha.vercel.app/rankings?division=women&role=batting&format=t20i) | [Bowling](https://cricket-tracker-alpha.vercel.app/rankings?division=women&role=bowling&format=t20i) | [All-rounders](https://cricket-tracker-alpha.vercel.app/rankings?division=women&role=all-rounder&format=t20i) |
+
+## Coverage and updates
+
+The match centre checks the schedule every 45 seconds. It combines ESPN daily score panels, season schedules, match summaries and the [ESPNcricinfo RSS feed](https://www.espncricinfo.com/rss/livescores.xml). When a live score is missing, CricTrack checks [Cricbuzz](https://www.cricbuzz.com/cricket-match/live-scores) for a unique match with the same teams and start time. Those figures stay separate from ESPN tournament totals.
+
+Updates can be delayed. Blank scores mean the provider has yet to supply figures. If the network fails, the app flags saved results and offers a retry. Match leaderboards cover up to 36 live games or six recent games.
 
 ### Player data
 
-CricTrack checks [Cricbuzz’s ICC rankings](https://www.cricbuzz.com/cricket-stats/icc-rankings/men/batting) and caches each division and role for an hour. The displayed date records when CricTrack checked the table. If the source fails, the page labels the [saved rankings](backend/data/README.md#icc-rankings) and shows their original retrieval date. Ranked players link to their Cricbuzz profiles.
+CricTrack checks [Cricbuzz’s ICC rankings](https://www.cricbuzz.com/cricket-stats/icc-rankings/men/batting) and caches each division and role for an hour. The displayed date records when CricTrack checked the table. If the source fails, the page labels the [saved rankings](backend/data/README.md#icc-rankings) and shows their original retrieval date.
 
 The [career archive](backend/data/README.md) contains information from [Cricsheet](https://cricsheet.org/) under the [ODC Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/). Its 21 December 2026 snapshot covers 23,661 matches and 14,116 linked players. Coverage varies by player and competition. Career totals exclude missing games and can differ from official records. The tournament tables combine archived performances with published ESPN figures and show how many started matches contributed. Public statistics are separate from private group scoring.
 
@@ -55,6 +70,7 @@ Quick scoring creates a new group. For a recurring league, use **Groups** to inv
 | Component | Implementation |
 | --- | --- |
 | [Match centre](frontend/src/pages/MatchCentre.jsx) | React, Vite, responsive layouts and local favourites |
+| [ICC rankings](frontend/src/pages/IccRankings.jsx) | Shareable filters by division, role and format, with [source checks](backend/src/utils/secondary.js) and a dated fallback |
 | [Feed adapter](backend/src/utils/feed.js) | Combines [daily and season schedules](backend/src/utils/schedule.js) with scorecards and [player statistics](backend/src/utils/players.js) |
 | [Scoring API](backend/src/routes/events.js) | Authenticated Express commands, group membership checks and score revision checks |
 | [Match engine](backend/src/sockets/matchSocket.js) | Strike rotation, wides, no-balls, dismissals, innings transitions and chase results |

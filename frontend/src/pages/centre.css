@@ -754,3 +754,304 @@
     font-size: 24px;
   }
 }
+
+.ct-rail,
+.ct-cardtop,
+.ct-dates,
+.ct-dates label,
+.ct-count,
+.ct-count a,
+.ct-morestats,
+.ct-rail a,
+.ct-directory label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ct-rail {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-bottom: 5px;
+}
+.ct-rail a,
+.ct-select,
+.ct-dates input,
+.ct-directory label {
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: var(--panel);
+  font-weight: 650;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.ct-rail a:first-child,
+.ct-rail a:hover,
+.ct-dates button,
+.ct-morestats,
+.ct-count a,
+.ct-season:hover strong,
+.ct-person:hover,
+.ct-credit a {
+  color: var(--accent);
+}
+.ct-dates,
+.ct-count {
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 10px 0 16px;
+  flex-wrap: wrap;
+}
+.ct-dates input {
+  padding: 6px 8px;
+  color: white;
+}
+.ct-select {
+  max-width: 260px;
+  width: 100%;
+  min-width: 0;
+  text-overflow: ellipsis;
+  color: white;
+}
+.ct-cardtop {
+  gap: 14px;
+  padding-right: 24px;
+}
+.ct-cardtop small {
+  font-size: 12px;
+}
+.ct-league,
+.ct-note {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 10px;
+  min-height: 18px;
+}
+.ct-card .ct-team strong,
+.ct-card .ct-team b {
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.ct-card .ct-team b {
+  text-align: right;
+}
+.ct-card .ct-team {
+  min-height: 34px;
+}
+.ct-card .ct-more {
+  margin-top: 10px;
+}
+.ct-pending {
+  margin-top: 14px;
+  font-size: 13px;
+  color: #f1c797;
+}
+.ct-section {
+  margin: 26px 0 14px;
+}
+.ct-season,
+.ct-directory,
+.ct-rosters {
+  padding: 20px;
+}
+.ct-season {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+.ct-season .ct-line {
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.ct-season strong {
+  font-size: 17px;
+  flex-grow: 1;
+}
+.ct-season:hover {
+  border-color: var(--accent);
+}
+.ct-directory label {
+  background: #0c131f;
+  margin-top: 12px;
+}
+.ct-directory input {
+  width: 100%;
+  outline: none;
+}
+.ct-searchresults,
+.ct-rosters > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 28px;
+}
+.ct-searchresults > div,
+.ct-rosters > div > section > div {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ct-rail small,
+.ct-person {
+  color: #bcd9ff;
+}
+.ct-person {
+  font-weight: 700;
+}
+.ct-morestats {
+  width: fit-content;
+  margin: 0 0 20px;
+}
+.ct-rosters {
+  margin-top: 20px;
+}
+.ct h3 {
+  font-size: 17px;
+  font-weight: 700;
+}
+.ct-scroll {
+  overflow-x: auto;
+}
+.ct-stats :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  background: var(--panel);
+  width: 30%;
+  min-width: 138px;
+  box-shadow: 1px 0 var(--line);
+}
+.ct-stats th:first-child {
+  background: #202b3b;
+}
+.ct-stats td,
+.ct-stats th {
+  padding: 12px 15px;
+}
+.ct-stats td:nth-child(3) {
+  font-weight: 800;
+  color: #ffac77;
+}
+.ct-credit {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 16px 0;
+}
+.ct-career {
+  margin: 14px 0;
+}
+.ct-career h3 {
+  padding: 14px 16px;
+}
+.ct-profile .ct-back {
+  margin: 0;
+  color: var(--accent);
+}
+.ct-profile h2 {
+  margin-top: 24px;
+  font-size: 16px;
+}
+.ct-numbers {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 12px;
+  margin: 12px 0;
+}
+.ct-numbers b {
+  font: 700 26px "Barlow Condensed";
+  display: block;
+}
+.ct-head nav {
+  gap: 18px;
+}
+.ct-empty {
+  flex-wrap: wrap;
+}
+@media (max-width: 1020px) {
+  .ct-head .ct-wrap {
+    gap: 10px;
+  }
+  .ct-head nav {
+    gap: 13px;
+  }
+  .ct-tools {
+    flex-wrap: wrap;
+  }
+  .ct-actions {
+    gap: 10px;
+  }
+}
+@media (max-width: 900px) {
+  .ct-actions > a:last-child span {
+    display: none;
+  }
+  .ct-select {
+    max-width: 100%;
+  }
+  .ct-head nav a svg {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .ct-head .ct-wrap {
+    gap: 2px;
+  }
+  .ct-head nav {
+    gap: 7px;
+  }
+  .ct-rail {
+    scrollbar-width: none;
+  }
+  .ct-stats td,
+  .ct-stats th {
+    padding: 12px 9px;
+  }
+  .ct-numbers {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .ct-searchresults,
+  .ct-rosters > div {
+    grid-template-columns: 1fr;
+    row-gap: 8px;
+  }
+  .ct-dates {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .ct-dates span {
+    font-size: 11px;
+  }
+  .ct-hero .ct-line {
+    font-size: 12px;
+  }
+  .ct-stats :is(th, td):first-child {
+    min-width: 114px;
+  }
+  .ct-title h1 {
+    max-width: 70%;
+  }
+  .ct-profile h1 {
+    overflow-wrap: anywhere;
+  }
+}
+@media (max-width: 420px) {
+  .ct-head nav a {
+    font-size: 12px;
+  }
+  .ct-dates label {
+    font-size: 0;
+    gap: 0;
+  }
+  .ct-head .ct-primary {
+    padding: 8px;
+    font-size: 12px;
+  }
+  .ct-rail a {
+    font-size: 12px;
+  }
+}

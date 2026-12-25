@@ -6,7 +6,7 @@
 
 Follow live cricket and score your own games, from the first delivery to the final result.
 
-[**Live scores**](https://cricket-tracker-alpha.vercel.app/) · [**Leaderboards**](https://cricket-tracker-alpha.vercel.app/leaders) · [**Score a match**](https://cricket-tracker-alpha.vercel.app/quick)
+[**Live scores**](https://cricket-tracker-alpha.vercel.app/) · [**Tournaments & players**](https://cricket-tracker-alpha.vercel.app/tournaments) · [**Leaderboards**](https://cricket-tracker-alpha.vercel.app/leaders) · [**Score a match**](https://cricket-tracker-alpha.vercel.app/quick)
 
 [![CricTrack CI](https://github.com/LawishBhatia2501/cricket-tracker/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/LawishBhatia2501/cricket-tracker/actions/workflows/ci.yml)
 
@@ -20,11 +20,16 @@ CricTrack lets fans open a live scorecard and see who leads on runs or wickets. 
 
 ## Follow cricket
 
-- Search by team, filter the current feed and star fixtures on this device.
-- Select a fixture to see its start time, venue, innings totals, batting and bowling tables, and match leaders.
-- Switch between most runs and most wickets to compare individual innings across live games. Open a player row to see the scorecard behind the ranking.
+- Open the match centre for yesterday’s results, today’s games and tomorrow’s fixtures. Choose a date, search by team or venue, filter by competition, or star matches on this device.
+- Select a fixture to see the venue, innings, batting and bowling tables and lineups. Select a player to see their career by format.
+- Browse [tournaments](https://cricket-tracker-alpha.vercel.app/tournaments) for major editions and current tours. The [IPL player table](https://cricket-tracker-alpha.vercel.app/tournaments/8048/2026?tab=players) shows batting, bowling and fielding totals, with filters by team and player.
+- Compare live innings by runs and wickets. When live figures are unavailable, the leaderboard identifies recent results separately.
 
-The public match centre reads [ESPNcricinfo’s scores feed](https://www.espncricinfo.com/rss/livescores.xml) and ESPN event summaries. It checks for fresh fixtures about once a minute. Feed coverage and timing vary. Rankings show how many live games supplied player figures and cover up to 36 matches. Cached responses can lag behind play. The public feed is independent of private group scoring.
+The public match centre combines ESPN daily score panels, season schedules, match summaries and the [ESPNcricinfo RSS feed](https://www.espncricinfo.com/rss/livescores.xml). The app checks the schedule every 45 seconds. The provider and cache can delay updates. Blank scores mean no figures were supplied. If the network fails, the app flags retained results and offers a retry. Leaderboards cover up to 36 live games or six recent games.
+
+### Player data
+
+The [career archive](backend/data/README.md) contains information from [Cricsheet](https://cricsheet.org/) under the [ODC Attribution License v1.0](https://opendatacommons.org/licenses/by/1-0/). Its 21 December 2026 snapshot covers 23,661 matches and 14,116 linked players. Coverage varies by player and competition. Career totals exclude missing games and can differ from official records. The tournament tables combine archived performances with published ESPN figures and show how many started matches contributed. Public statistics are separate from private group scoring.
 
 ## Score a local match
 
@@ -45,7 +50,7 @@ Quick scoring creates a new group. For a recurring league, use **Groups** to inv
 | Component | Implementation |
 | --- | --- |
 | [Match centre](frontend/src/pages/MatchCentre.jsx) | React, Vite, responsive layouts and local favourites |
-| [Feed adapter](backend/src/utils/feed.js) | Parses RSS fixtures and separates batting innings from fielding placeholders |
+| [Feed adapter](backend/src/utils/feed.js) | Combines [daily and season schedules](backend/src/utils/schedule.js) with scorecards and [player statistics](backend/src/utils/players.js) |
 | [Scoring API](backend/src/routes/events.js) | Authenticated Express commands, group membership checks and score revision checks |
 | [Match engine](backend/src/sockets/matchSocket.js) | Strike rotation, wides, no-balls, dismissals, innings transitions and chase results |
 | [Persistence](backend/src/config/postgres.js) | Mongoose validation with a PostgreSQL JSONB adapter, a transaction per command and a per-match advisory lock |

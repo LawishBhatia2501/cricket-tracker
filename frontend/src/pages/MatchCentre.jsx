@@ -1,5 +1,12 @@
-import { useEffect, useState } from "react";
-import { Link, NavLink, useParams, useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import {
+  Link,
+  NavLink,
+  useParams,
+  useNavigate,
+  useSearchParams,
+  useLocation,
+} from "react-router-dom";
 import {
   ArrowRight,
   ArrowLeft,
@@ -16,6 +23,15 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useActiveGroup } from "../context/ActiveGroupContext";
 import { API_BASE_URL } from "../services/api";
+import { Message } from "./FeedMessage";
+import { useFeed } from "./useFeed";
+import {
+  PlayerLink,
+  PlayerPage,
+  PlayerStats,
+  Tournaments,
+  SeriesRail,
+} from "./Tournament";
 import "./centre.css";
 
 const labels = {
@@ -30,72 +46,6 @@ const stamp = (value) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-function useFeed(path) {
-  const [state, set] = useState({});
-  const [seed, change] = useState(0);
-  useEffect(() => {
-    if (path === null) return;
-    let timer,
-      stopped = false;
-    const controller = new AbortController();
-    async function update() {
-      try {
-        const response = await fetch(API_BASE_URL + "/api/cricket" + path, {
-          signal: AbortSignal.any([
-            controller.signal,
-            AbortSignal.timeout(35000),
-          ]),
-        });
-        const result = await response.json();
-        if (!result.success) throw Error();
-        if (!stopped) set({ path, data: result });
-      } catch {
-        if (!stopped)
-          set((old) => ({
-            path,
-            data: old.path === path ? old.data : null,
-            error: true,
-          }));
-      }
-      if (!stopped) timer = setTimeout(update, path === "" ? 65000 : 45000);
-    }
-    update();
-    return () => {
-      stopped = true;
-      clearTimeout(timer);
-      controller.abort();
-    };
-  }, [path, seed]);
-  return {
-    ...(state.path === path ? state : {}),
-    retry: () => change((n) => n + 1),
-  };
-}
-function Message({ feed, children }) {
-  if (feed.error && !feed.data)
-    return (
-      <div className="ct-empty" role="alert">
-        Scores are delayed. <button onClick={feed.retry}>Retry</button>
-      </div>
-    );
-  if (!feed.data)
-    return (
-      <div className="ct-empty" role="status">
-        <RefreshCw className="animate-spin" size={18} /> Loading scores…
-      </div>
-    );
-  return (
-    <>
-      {(feed.error || feed.data.stale) && (
-        <p className="ct-alert">
-          Showing the last available scores.{" "}
-          <button onClick={feed.retry}>Retry</button>
-        </p>
-      )}
-      {children}
-    </>
-  );
-}
 function Header() {
   const { isAuthenticated, user } = useAuth();
   return (
@@ -108,12 +58,12 @@ function Header() {
         <nav>
           <NavLink to="/" end>
             <Radio size={17} />
-            Live scores
+            Scores
           </NavLink>
-          <NavLink to="/leaders">
-            <Trophy size={16} />
-            Leaderboards
+          <NavLink to="/tournaments">
+            <Trophy size={16} /> Tournaments
           </NavLink>
+          <NavLink to="/leaders">Leaders</NavLink>
           <Link to="/view">My matches</Link>
         </nav>
         <div className="ct-actions">
@@ -169,7 +119,7 @@ function Lead({ match }) {
     <Link className="ct-hero" to={"/match/" + match.id}>
       <div className="ct-line">
         <State state={card.state} />
-        <span>{card.competition || "Featured match"}</span>
+        <span>{match.competition || card.competition || "Featured match"}</span>
       </div>
       <div className="ct-score">
         {card.teams.map((t) => (
@@ -182,20 +132,25 @@ function Lead({ match }) {
         ))}
       </div>
       <div className="ct-situation">
-        {current ? (
+        {card.state === "recent" && card.summary ? (
+          card.summary
+        ) : current ? (
           <>
             <strong>{current.overs} overs</strong>
             {current.rate != null && (
               <span>CRR {Number(current.rate).toFixed(2)}</span>
             )}
           </>
+        ) : card.state === "live" ? (
+          "Awaiting the first reported score"
         ) : (
-          card.summary || "Match centre"
+          dateLabel(card.start) || card.summary || "Match centre"
         )}
       </div>
       <div className="ct-bottom">
         <span>
-          View scorecard <ArrowRight size={16} />
+          {card.state === "upcoming" ? "Match details" : "View scorecard"}{" "}
+          <ArrowRight size={16} />
         </span>
         {card.venue && (
           <small>
@@ -211,6 +166,7 @@ function Rankings({ compact = false, card }) {
   const [mode, choose] = useState("batters");
   const feed = useFeed(card ? null : "/leaders");
   const batting = mode === "batters";
+  const recent = feed.data?.scope === "recent";
   const local = card?.innings
     .flatMap((i) => i[mode].map((p) => ({ ...p, period: i.period })))
     .sort((a, b) =>
@@ -227,8 +183,12 @@ function Rankings({ compact = false, card }) {
           {card
             ? "Match leaders"
             : compact
-              ? "Live leaders"
-              : "Live leaderboards"}
+              ? recent
+                ? "Recent leaders"
+                : "Live leaders"
+              : recent
+                ? "Recent leaderboards"
+                : "Live leaderboards"}
         </h2>
         {compact && (
           <Link to="/leaders">
@@ -247,19 +207,20 @@ function Rankings({ compact = false, card }) {
         {!compact && !card && (
           <p className="ct-sub">
             Individual innings from {feed.data?.available} of {feed.data?.total}{" "}
-            live matches with published figures. Select a player to see the
-            scorecard.
+            {recent ? "recent" : "live"} matches with published figures. Select
+            a player to see the scorecard.
           </p>
         )}
         {!rows.length ? (
-          <div className="ct-empty">No live figures yet.</div>
+          <div className="ct-empty">No player figures published yet.</div>
         ) : (
           rows.slice(0, compact ? 4 : 25).map((p, i) => {
-            const Tag = card ? "div" : Link;
+            const Tag = Link;
             return (
               <Tag
                 key={[p.matchId, p.period, p.id].join("-")}
-                {...(card ? {} : { to: "/match/" + p.matchId })}
+                to={card ? "/player/" + p.id : "/match/" + p.matchId}
+                state={card ? { player: p } : undefined}
                 className="ct-rank"
               >
                 <small>{String(i + 1).padStart(2, "0")}</small>
@@ -286,19 +247,42 @@ function Rankings({ compact = false, card }) {
     </section>
   );
 }
+function dateLabel(value) {
+  return value
+    ? new Date(value).toLocaleString([], {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      })
+    : "";
+}
 function Fixture({ match, saved, toggle }) {
   return (
     <article className="ct-panel ct-card">
       <Link to={"/match/" + match.id}>
-        <State state={match.state} />
+        <div className="ct-cardtop">
+          <State state={match.state} />
+          <small>{dateLabel(match.start)}</small>
+        </div>
+        <div className="ct-league">
+          {match.competition || match.description || "Cricket"}
+        </div>
         {match.teams.map((t) => (
           <div className="ct-team" key={t.name}>
             <Mark name={t.name} />
             <strong>{t.name}</strong>
             {t.batting && <i />}
-            <b>{t.score || "—"}</b>
+            <b>{t.score?.split(" (")[0] || "—"}</b>
           </div>
         ))}
+        <div className="ct-note">
+          {match.state === "upcoming"
+            ? [match.description, match.venue].filter(Boolean).join(" · ")
+            : match.state === "live" && !match.teams.some((t) => t.score)
+              ? "Score update pending"
+              : match.summary || match.venue}
+        </div>
         <div className="ct-more">
           {match.state === "upcoming" ? "Match details" : "Scorecard"}
           <ArrowRight size={15} />
@@ -316,10 +300,18 @@ function Fixture({ match, saved, toggle }) {
     </article>
   );
 }
-function Scores() {
-  const feed = useFeed("");
+function Scores({ season = false }) {
+  const { league, year } = useParams();
+  const [params, update] = useSearchParams();
+  const date = params.get("date") || "";
+  const series = season ? league + "/" + year : "";
+  const feed = useFeed(
+    series ? "/series/" + series : date ? "/day/" + date : "",
+  );
+  const stats = season && params.get("tab") === "players";
   const [filter, select] = useState("all");
   const [q, search] = useState("");
+  const [competition, choose] = useState("");
   const [saved, save] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem("ct-stars") || "[]");
@@ -329,15 +321,32 @@ function Scores() {
   });
   const matches = feed.data?.matches || [];
   const live = matches.filter((m) => m.state === "live");
-  const lead = live.find((m) => saved.includes(m.id)) || live[0] || matches[0];
+  const lead =
+    live.find((m) => saved.includes(m.id)) ||
+    live.find((m) => m.teams.some((t) => t.score)) ||
+    matches.find(
+      (m) =>
+        m.state === "recent" &&
+        ["T20I", "ODI", "Test"].includes(m.format) &&
+        m.teams.some((t) => t.score),
+    ) ||
+    matches.find((m) => m.state === "recent" && m.teams.some((t) => t.score)) ||
+    matches[0];
+  const competitions = [
+    ...new Set(matches.map((m) => m.competition).filter(Boolean)),
+  ];
+  const query = q.trim().toLowerCase();
   const shown = matches.filter(
     (m) =>
       (filter === "all" ||
         m.state === filter ||
         (filter === "saved" && saved.includes(m.id))) &&
-      m.teams.some((t) =>
-        t.name.toLowerCase().includes(q.trim().toLowerCase()),
-      ),
+      (!competition || m.competition === competition) &&
+      [
+        m.competition,
+        m.venue,
+        ...m.teams.flatMap((t) => [t.name, t.abbr]),
+      ].some((s) => s?.toLowerCase().includes(query)),
   );
   function toggle(id) {
     const next = saved.includes(id)
@@ -349,67 +358,171 @@ function Scores() {
   return (
     <>
       <div className="ct-title">
-        <h1>Match centre</h1>
+        <h1>{season ? feed.data?.name || "Tournament" : "Match centre"}</h1>
         <button onClick={feed.retry} title="Refresh scores">
           <RefreshCw size={14} />
           {feed.data ? "Updated " + stamp(feed.data.updated) : "Refresh"}
         </button>
       </div>
-      <Message feed={feed}>
-        {lead && (
-          <div className="ct-feature">
-            <Lead match={lead} />
-            <Rankings compact />
-          </div>
-        )}
-        <div className="ct-tools">
-          <div className="ct-filter">
-            {Object.entries(labels).map(([key, label]) => (
-              <button
-                aria-pressed={key === filter}
-                key={key}
-                onClick={() => select(key)}
-              >
-                {key === "saved" && <Star size={13} />}
-                {label}
-                {key === "live" && <span>{live.length}</span>}
-              </button>
-            ))}
-          </div>
+      {!season && <SeriesRail />}
+      {season && (
+        <div className="ct-segment">
+          <button aria-pressed={!stats} onClick={() => update({})}>
+            Matches
+          </button>
+          <button
+            aria-pressed={stats}
+            onClick={() => update({ tab: "players" })}
+          >
+            Player stats
+          </button>
+        </div>
+      )}
+      {!season && (
+        <div className="ct-dates">
           <label>
-            <Search size={16} />
+            Match day{" "}
             <input
-              placeholder="Search teams"
-              aria-label="Search teams"
-              value={q}
-              onChange={(e) => search(e.target.value)}
-            />
-          </label>
-        </div>
-        <div className="ct-grid">
-          {shown.map((m) => (
-            <Fixture
-              key={m.id}
-              match={m}
-              saved={saved.includes(m.id)}
-              toggle={() => toggle(m.id)}
-            />
-          ))}
-        </div>
-        {!shown.length && (
-          <div className="ct-empty">
-            {filter === "saved"
-              ? "Star a match to follow it here."
-              : "No matching fixtures."}
-            <button
-              onClick={() => {
+              type="date"
+              aria-label="Match day"
+              value={date}
+              min="2000-01-01"
+              max="2099-12-31"
+              onChange={(e) => {
+                update(e.target.value ? { date: e.target.value } : {});
+                choose("");
                 select("all");
                 search("");
               }}
+            />
+          </label>
+          {date ? (
+            <button
+              onClick={() => {
+                update({});
+                select("all");
+                search("");
+                choose("");
+              }}
             >
-              Show all
+              Back to latest
             </button>
-          </div>
+          ) : (
+            <span>Yesterday · Today · Tomorrow</span>
+          )}
+        </div>
+      )}
+      <Message feed={feed}>
+        {feed.data?.partial && (
+          <p className="ct-alert">
+            Full schedule delayed. Showing fixtures from the current match
+            centre.
+          </p>
+        )}
+        {stats ? (
+          <PlayerStats series={series} name={feed.data?.name} />
+        ) : (
+          <>
+            {lead &&
+              !season &&
+              !date &&
+              !query &&
+              !competition &&
+              filter === "all" && (
+                <div className="ct-feature">
+                  <Lead match={lead} />
+                  <Rankings compact />
+                </div>
+              )}
+            {!season && live.some((m) => !m.teams.some((t) => t.score)) && (
+              <p className="ct-pending">
+                Live coverage is pending for{" "}
+                {live
+                  .filter((m) => !m.teams.some((t) => t.score))
+                  .map((m) => m.teams.map((t) => t.name).join(" vs "))
+                  .join(", ")}
+                . Scores refresh automatically.
+              </p>
+            )}
+            <div className="ct-tools">
+              <div className="ct-filter">
+                {Object.entries(labels).map(([key, label]) => (
+                  <button
+                    aria-pressed={key === filter}
+                    key={key}
+                    onClick={() => select(key)}
+                  >
+                    {key === "saved" && <Star size={13} />}
+                    {label}
+                    {key === "live" && <span>{live.length}</span>}
+                  </button>
+                ))}
+              </div>
+              {!season && (
+                <select
+                  className="ct-select"
+                  aria-label="Filter tournament"
+                  value={competition}
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">All tournaments</option>
+                  {competitions.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </select>
+              )}
+              <label>
+                <Search size={16} />
+                <input
+                  placeholder="Team, series or venue"
+                  aria-label="Search teams"
+                  value={q}
+                  onChange={(e) => search(e.target.value)}
+                />
+              </label>
+            </div>
+            <div className="ct-count">
+              <span>
+                {shown.length} {shown.length === 1 ? "match" : "matches"}
+              </span>
+              {(competition || season) && shown[0]?.series && (
+                <Link to={"/tournaments/" + shown[0].series + "?tab=players"}>
+                  Tournament player stats <ChevronRight size={14} />
+                </Link>
+              )}
+            </div>
+            <div className="ct-grid">
+              {shown.map((m) => (
+                <Fixture
+                  key={m.id}
+                  match={m}
+                  saved={saved.includes(m.id)}
+                  toggle={() => toggle(m.id)}
+                />
+              ))}
+            </div>
+            {!shown.length && (
+              <div className="ct-empty">
+                {!matches.length
+                  ? "No fixtures published for this day."
+                  : filter === "live" && !live.length
+                    ? "No live matches reported."
+                    : filter === "saved"
+                      ? "Star a match to follow it here."
+                      : "No matching fixtures."}
+                <button
+                  onClick={() => {
+                    select("all");
+                    search("");
+                    choose("");
+                    if (!matches.length) update({});
+                  }}
+                >
+                  Show all
+                </button>
+              </div>
+            )}
+          </>
         )}
       </Message>
     </>
@@ -433,7 +546,7 @@ function Figures({ rows, bowling = false }) {
         {rows.map((p) => (
           <tr key={p.id}>
             <td>
-              {p.name}
+              <PlayerLink player={p} />
               {p.detail && <small>{p.detail}</small>}
             </td>
             {(bowling
@@ -463,7 +576,13 @@ function Details() {
           <div className="ct-detail ct-panel">
             <div className="ct-line">
               <State state={card.state} />
-              {card.competition}
+              {card.series ? (
+                <Link to={"/tournaments/" + card.series}>
+                  {card.competition} ›
+                </Link>
+              ) : (
+                card.competition
+              )}
             </div>
             <h1>{card.teams.map((t) => t.name).join(" vs ")}</h1>
             <p>
@@ -485,6 +604,15 @@ function Details() {
               <small>Checked {stamp(card.updated)}</small>
             </div>
           </div>
+          {card.series && (
+            <Link
+              className="ct-morestats"
+              to={"/tournaments/" + card.series + "?tab=players"}
+            >
+              <Trophy size={16} />
+              Tournament player stats <ChevronRight size={15} />
+            </Link>
+          )}
           {inning ? (
             <div className="ct-body">
               <section className="ct-panel ct-innings">
@@ -516,8 +644,34 @@ function Details() {
             </div>
           ) : (
             <p className="ct-empty">
-              The scorecard will appear when play begins.
+              {card.state === "upcoming"
+                ? "The scorecard will appear when play begins."
+                : "The provider has not published innings figures. Check back for updates."}
             </p>
+          )}
+          {card.players?.length > 0 && (
+            <section className="ct-panel ct-rosters">
+              <h2>Match lineups</h2>
+              <p className="ct-sub">Select a player for career figures.</p>
+              <div>
+                {card.teams.map((team) => (
+                  <section key={team.name}>
+                    <h3>{team.name}</h3>
+                    {card.players
+                      .filter((p) => p.team === team.name)
+                      .map((p) => (
+                        <div key={p.id}>
+                          <PlayerLink player={p} scope="Match" />
+                          <small>
+                            {p.captain ? "Captain · " : ""}
+                            {p.role}
+                          </small>
+                        </div>
+                      ))}
+                  </section>
+                ))}
+              </div>
+            </section>
           )}
           <a
             className="ct-source"
@@ -631,6 +785,10 @@ function Quick() {
   );
 }
 export default function MatchCentre({ page = "scores" }) {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
   return (
     <div className="ct">
       <Header />
@@ -641,7 +799,13 @@ export default function MatchCentre({ page = "scores" }) {
             Match centre
           </Link>
         )}
-        {page === "quick" ? (
+        {page === "tournaments" ? (
+          <Tournaments />
+        ) : page === "series" ? (
+          <Scores season />
+        ) : page === "player" ? (
+          <PlayerPage />
+        ) : page === "quick" ? (
           <Quick />
         ) : page === "match" ? (
           <Details />

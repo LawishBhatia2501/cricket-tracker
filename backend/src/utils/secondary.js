@@ -1,6 +1,6 @@
 // Extract public cricket facts from the score page's JSON payloads. Never
 // evaluate page scripts or fetch a URL supplied by a client or by page markup.
-function payload(html, key) {
+function findRecord(html, key) {
   for (const tag of html.matchAll(
     /<script[^>]*>self\.__next_f\.push\(([^<]+?)\)<\/script>/g,
   )) {
@@ -28,12 +28,15 @@ function payload(html, key) {
           Object.hasOwn(row, key) &&
           (key !== "matches" || row.pageType === "live")
         )
-          return row[key];
+          return row;
         for (const item of Object.values(row)) queue.push(item);
       }
     }
   }
-  throw Error("Secondary scores unavailable");
+  throw Error("Secondary data unavailable");
+}
+function payload(html, key) {
+  return findRecord(html, key)[key];
 }
 function liveGames(html) {
   return payload(html, "matches")
@@ -159,4 +162,56 @@ function supplement(match, extra, includeFigures) {
     ...(includeFigures ? { innings } : {}),
   };
 }
-module.exports = { liveGames, lookup, parseSecondary, supplement };
+const categories = {
+  batting: "batsmen",
+  bowling: "bowlers",
+  "all-rounder": "allrounders",
+};
+function playerRankings(html, division, role) {
+  const { gender, categoryType, formatTypesData } = findRecord(
+    html,
+    "formatTypesData",
+  );
+  if (gender !== division || categoryType !== categories[role])
+    throw Error("Unexpected ICC table");
+  const formats = {};
+  for (const format of division === "men"
+    ? ["test", "odi", "t20"]
+    : ["odi", "t20"]) {
+    const rows = (formatTypesData[format]?.rank || [])
+      .filter(
+        (p) =>
+          /^\d{1,9}$/.test(p?.id) &&
+          typeof p.name === "string" &&
+          p.name.trim() &&
+          typeof p.country === "string" &&
+          p.country.trim() &&
+          /^(?:[1-9]|10)$/.test(p.rank) &&
+          /^[1-9]\d{0,3}$/.test(p.rating),
+      )
+      .map((p) => ({
+        id: String(p.id),
+        rank: Number(p.rank),
+        name: p.name.trim(),
+        country: p.country.trim(),
+        rating: Number(p.rating),
+      }))
+      .sort((a, b) => a.rank - b.rank);
+    // Preserve shared ranks, including ties at tenth place.
+    if (
+      rows.length < 10 ||
+      rows[0].rank !== 1 ||
+      new Set(rows.map((p) => p.id)).size !== rows.length
+    )
+      throw Error("Incomplete ICC table");
+    formats[format === "t20" ? "t20i" : format] = rows;
+  }
+  return formats;
+}
+module.exports = {
+  playerRankings,
+  liveGames,
+  lookup,
+  parseSecondary,
+  supplement,
+};

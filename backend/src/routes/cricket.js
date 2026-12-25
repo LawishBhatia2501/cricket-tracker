@@ -1,10 +1,12 @@
 const router = require("express").Router();
 const {
+  playerRankings,
   liveGames,
   lookup,
   parseSecondary,
   supplement,
 } = require("../utils/secondary");
+const savedRankings = require("../../data/rankings.json");
 const { fixtures, scorecard } = require("../utils/feed");
 
 const { day, parseBoard, panels, mergeFixtures } = require("../utils/schedule");
@@ -15,7 +17,7 @@ const web = "https://site.web.api.espn.com/apis/site/v2/sports/cricket";
 // Cache successful responses and coalesce requests within each warm instance.
 // Keep recent data during an outage and always send the original timestamp.
 const cache = new Map();
-async function cached(key, ttl, load) {
+async function cached(key, ttl, load, maxAge = 600000) {
   const old = cache.get(key);
   if (old?.pending) return old.pending;
   if (old && Date.now() - old.time < ttl) return old.value;
@@ -26,7 +28,7 @@ async function cached(key, ttl, load) {
     })
     .catch((error) => {
       cache.delete(key);
-      if (old?.value && Date.now() - old.time < 600000) {
+      if (old?.value && Date.now() - old.time < maxAge) {
         cache.set(key, old);
         return { ...old.value, stale: true };
       }
@@ -251,6 +253,26 @@ router.get(
 router.get(
   "/player/:id(\\d{1,9})",
   respond(({ params }) => career(params.id)),
+);
+router.get(
+  "/rankings/:division(men|women)/:role(batting|bowling|all-rounder)",
+  respond(async ({ params: { division, role } }) => {
+    const key = division + "/" + role;
+    const source = "https://www.cricbuzz.com/cricket-stats/icc-rankings/" + key;
+    const data = await cached(
+      "rankings:" + key,
+      3600000,
+      async () => {
+        const page = await (await request(source)).text();
+        return {
+          formats: playerRankings(page, division, role),
+          updated: Date.now(),
+        };
+      },
+      7 * 86400000,
+    ).catch(() => ({ ...savedRankings[key], stale: true }));
+    return { ...data, source };
+  }),
 );
 router.get(
   "/leaders",

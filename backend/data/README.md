@@ -20,3 +20,9 @@ python3 backend/scripts/archive.py /tmp/crictrack-matches.zip /tmp/crictrack-peo
 The [Popular sort](../src/utils/interest.js) uses a separate snapshot of [Wikimedia user pageviews](https://doc.wikimedia.org/generated-data-platform/aqs/analytics-api/) for English Wikipedia team and tournament articles. These are worldwide page requests, not unique viewers of cricket broadcasts. The snapshot covers the last 12 complete months at generation time. For renamed pages the generator uses the largest count among known aliases. The scoring function also weights active games with scores, international fixtures, featured events and knockout rounds. Missing titles add no weight. Schedule order breaks ties.
 
 Run `python3 backend/scripts/interest.py` to refresh `interest.json` offline. Update the date range in the match centre disclosure when refreshing the snapshot.
+
+## ICC rankings
+
+`rankings.json` records the top ten places including ties from the [Cricbuzz ICC tables](https://www.cricbuzz.com/cricket-stats/icc-rankings/men/batting) retrieved on 25 December 2026. It covers batting, bowling and all-rounders in each published format. The API prefers a fresh response and uses the dated file only when the source and recent cached data are unavailable. Player IDs here belong to Cricbuzz.
+
+To refresh the backup, fetch the six `/api/cricket/rankings/{men,women}/{batting,bowling,all-rounder}` endpoints. Check that each returned success with no stale flag before replacing its `formats` and `updated` fields in the file. Run `node --test backend/test/rankings.test.js` from the repository root.

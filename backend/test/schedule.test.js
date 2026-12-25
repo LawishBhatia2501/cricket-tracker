@@ -202,3 +202,23 @@ test("secondary scores require a unique start and both sides, and keep player ID
   assert.equal(card.innings[0].batters[0].id, "cb-1");
   assert.equal(fixture.teams[1].score, "");
 });
+
+test("secondary games can follow a byte-counted text field and span multiple scripts", () => {
+  const { liveGames } = require("../src/utils/secondary");
+  const chunk = (text) =>
+    "<script>self.__next_f.push(" + JSON.stringify([1, text]) + ")</script>";
+  const preface = "Innings – cricket\n🌍";
+  const text = "4e:T" + Buffer.byteLength(preface).toString(16) + "," + preface;
+  const matchInfo = { matchId: 123456 };
+  const body =
+    "10:" +
+    JSON.stringify({
+      matches: [
+        { seriesMatches: [{ seriesAdWrapper: { matches: [{ matchInfo }] } }] },
+      ],
+      pageType: "live",
+    });
+  const html = chunk(text + body.slice(0, 9)) + chunk(body.slice(9));
+  assert.deepEqual(liveGames(html), [matchInfo]);
+  assert.throws(() => liveGames(chunk("4e:Tfff," + body)));
+});

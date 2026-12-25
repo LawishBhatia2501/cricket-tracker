@@ -1,36 +1,54 @@
 // Extract public cricket facts from the score page's JSON payloads. Never
 // evaluate page scripts or fetch a URL supplied by a client or by page markup.
-function findRecord(html, key) {
+function* records(html) {
+  const chunks = [];
   for (const tag of html.matchAll(
     /<script[^>]*>self\.__next_f\.push\(([^<]+?)\)<\/script>/g,
   )) {
-    if (!tag[1].includes(key)) continue;
-    let text;
     try {
-      text = JSON.parse(tag[1])[1];
+      const [type, text] = JSON.parse(tag[1]);
+      if (type === 1 && typeof text === "string") chunks.push(text);
     } catch {
       continue;
     }
-    if (typeof text !== "string") continue;
-    for (const line of text.split("\n")) {
-      if (!line.includes(key)) continue;
-      let value;
-      try {
-        value = JSON.parse(line.slice(line.indexOf(":") + 1));
-      } catch {
-        continue;
-      }
-      const queue = [value];
-      while (queue.length) {
-        const row = queue.pop();
-        if (!row || typeof row !== "object") continue;
-        if (
-          Object.hasOwn(row, key) &&
-          (key !== "matches" || row.pageType === "live")
-        )
-          return row;
-        for (const item of Object.values(row)) queue.push(item);
-      }
+  }
+  // A record may span scripts. Text records carry a hexadecimal byte length
+  // instead of a newline, so the next JSON record can start on the same line.
+  const bytes = Buffer.from(chunks.join(""));
+  let start = 0;
+  while (start < bytes.length) {
+    const header = bytes
+      .toString("ascii", start, start + 32)
+      .match(/^[a-f0-9]+:T([a-f0-9]+),/i);
+    if (header) {
+      start += header[0].length + parseInt(header[1], 16);
+      continue;
+    }
+    const end = bytes.indexOf(10, start);
+    yield bytes.toString("utf8", start, end < 0 ? bytes.length : end);
+    if (end < 0) break;
+    start = end + 1;
+  }
+}
+function findRecord(html, key) {
+  for (const line of records(html)) {
+    if (!line.includes(key)) continue;
+    let value;
+    try {
+      value = JSON.parse(line.slice(line.indexOf(":") + 1));
+    } catch {
+      continue;
+    }
+    const queue = [value];
+    while (queue.length) {
+      const row = queue.pop();
+      if (!row || typeof row !== "object") continue;
+      if (
+        Object.hasOwn(row, key) &&
+        (key !== "matches" || row.pageType === "live")
+      )
+        return row;
+      for (const item of Object.values(row)) queue.push(item);
     }
   }
   throw Error("Secondary data unavailable");

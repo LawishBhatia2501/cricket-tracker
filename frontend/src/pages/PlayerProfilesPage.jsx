@@ -400,13 +400,88 @@ function PlayerRow({ player, onClick, index }) {
 /* ═══════════════════════════════════════════════════════════════════════════════
    MAIN PAGE
 ═══════════════════════════════════════════════════════════════════════════════ */
+const asNumber = (value) => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+const battingSortValue = (player, filterBy) => {
+  const battingData = player.batting || {};
+  const computedBatting = player.computedStats?.batting || {};
+  switch (filterBy) {
+    case "matches":
+      return asNumber(battingData.matches);
+    case "innings":
+      return asNumber(battingData.innings);
+    case "average":
+      return computedBatting.average ?? -1;
+    case "fours":
+      return asNumber(battingData.fours);
+    case "sixes":
+      return asNumber(battingData.sixes);
+    case "hundreds":
+      return asNumber(battingData.hundreds);
+    case "fifties":
+      return asNumber(battingData.fifties);
+    case "thirties":
+      return asNumber(battingData.thirties);
+    case "strikeRate":
+      return computedBatting.strikeRate ?? -1;
+    case "runs":
+    default:
+      return asNumber(battingData.runs);
+  }
+};
+
+const bowlingSortValue = (player, filterBy) => {
+  const bowlingData = player.bowling || {};
+  const computedBowling = player.computedStats?.bowling || {};
+  switch (filterBy) {
+    case "economy": {
+      return computedBowling.economy ?? Number.MAX_SAFE_INTEGER;
+    }
+    case "overs":
+      return asNumber(bowlingData.overs);
+    case "balls":
+      return asNumber(bowlingData.balls);
+    case "runs":
+      return asNumber(bowlingData.runs);
+    case "matches":
+      return asNumber(bowlingData.matches);
+    case "average":
+      return computedBowling.average ?? Number.MAX_SAFE_INTEGER;
+    case "threeWickets":
+      return asNumber(bowlingData.threeWickets);
+    case "fourWickets":
+      return asNumber(bowlingData.fourWickets);
+    case "fiveWickets":
+      return asNumber(bowlingData.fiveWickets);
+    case "wickets":
+    default:
+      return asNumber(bowlingData.wickets);
+  }
+};
+
 export default function PlayerProfilesPage() {
-  const navigate = useNavigate();
-  const { token } = useAuth();
   const { activeGroupId, activeGroupName } = useActiveGroup();
+  const { token } = useAuth();
+  return (
+    <GroupProfiles
+      key={activeGroupId}
+      activeGroupId={activeGroupId}
+      activeGroupName={activeGroupName}
+      token={token}
+    />
+  );
+}
+
+function GroupProfiles({ activeGroupId, activeGroupName, token }) {
+  const navigate = useNavigate();
   const cache = usePageCache("dugout_" + activeGroupId);
-  const [players, setPlayers] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [players, setPlayers] = useState(() => {
+    const cached = activeGroupId && token ? cache.get() : null;
+    return cached?.players ?? cached;
+  });
   const [error, setError] = useState("");
   const [activePlayer, setActivePlayer] = useState(null); // index into sortedPlayers
   const [search, setSearch] = useState("");
@@ -414,45 +489,26 @@ export default function PlayerProfilesPage() {
   const [activeTab, setActiveTab] = useState("batting"); // "batting" | "bowling"
 
   useEffect(() => {
+    if (!activeGroupId || !token) return;
     let mounted = true;
-
-    if (!activeGroupId || !token) {
-      setLoading(false);
-      return () => {
-        mounted = false;
-      };
-    }
-    setError("");
-
-    const fetchFresh = () =>
-      getGroupPlayersWithStats(activeGroupId, token)
-        .then((res) => {
-          if (!mounted) return;
-          setPlayers(res.players || []);
-          cache.set(res);
-        })
-        .catch((err) => {
-          if (mounted) setError(err.message || "Unable to load players");
-        });
-
-    const cached = cache.get();
-    if (cached !== null) {
-      setPlayers(cached.players || cached || []);
-      setLoading(false);
-      fetchFresh();
-    } else {
-      setLoading(true);
-      fetchFresh().finally(() => {
-        if (mounted) setLoading(false);
+    getGroupPlayersWithStats(activeGroupId, token)
+      .then((res) => {
+        if (!mounted) return;
+        setError("");
+        setPlayers(res.players || []);
+        cache.set(res);
+      })
+      .catch((err) => {
+        if (mounted) setError(err.message || "Unable to load players");
       });
-    }
     return () => {
       mounted = false;
     };
-  }, [activeGroupId, token]);
+  }, [activeGroupId, token, cache]);
 
+  const loading = activeGroupId && token && players == null && !error;
   const sortedPlayers = useMemo(
-    () => [...players].sort((a, b) => a.name.localeCompare(b.name)),
+    () => [...(players || [])].sort((a, b) => a.name.localeCompare(b.name)),
     [players],
   );
 
@@ -464,115 +520,21 @@ export default function PlayerProfilesPage() {
     [sortedPlayers, search],
   );
 
-  useEffect(() => {
-    const validOptions =
-      activeTab === "batting" ? BATTING_FILTER_OPTIONS : BOWLING_FILTER_OPTIONS;
-    const isValid = validOptions.some((option) => option.value === filterBy);
-    if (!isValid) {
-      setFilterBy(activeTab === "batting" ? "runs" : "wickets");
-    }
-  }, [activeTab, filterBy]);
-
   const currentFilterLabel =
     (activeTab === "batting"
       ? BATTING_FILTER_OPTIONS
       : BOWLING_FILTER_OPTIONS
     ).find((option) => option.value === filterBy)?.label || "Runs";
 
-  const asNumber = (value) => {
-    const parsed = Number(value);
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
-
-  const battingSortValue = (player) => {
-    const battingData = player.batting || {};
-    const computedBatting = player.computedStats?.batting || {};
-    switch (filterBy) {
-      case "matches":
-        return asNumber(battingData.matches);
-      case "innings":
-        return asNumber(battingData.innings);
-      case "average":
-        return computedBatting.average ?? -1;
-      case "fours":
-        return asNumber(battingData.fours);
-      case "sixes":
-        return asNumber(battingData.sixes);
-      case "hundreds":
-        return asNumber(battingData.hundreds);
-      case "fifties":
-        return asNumber(battingData.fifties);
-      case "thirties":
-        return asNumber(battingData.thirties);
-      case "strikeRate":
-        return computedBatting.strikeRate ?? -1;
-      case "runs":
-      default:
-        return asNumber(battingData.runs);
-    }
-  };
-
-  const bowlingSortValue = (player) => {
-    const bowlingData = player.bowling || {};
-    const computedBowling = player.computedStats?.bowling || {};
-    switch (filterBy) {
-      case "economy": {
-        return computedBowling.economy ?? Number.MAX_SAFE_INTEGER;
-      }
-      case "overs":
-        return asNumber(bowlingData.overs);
-      case "balls":
-        return asNumber(bowlingData.balls);
-      case "runs":
-        return asNumber(bowlingData.runs);
-      case "matches":
-        return asNumber(bowlingData.matches);
-      case "average":
-        return computedBowling.average ?? Number.MAX_SAFE_INTEGER;
-      case "threeWickets":
-        return asNumber(bowlingData.threeWickets);
-      case "fourWickets":
-        return asNumber(bowlingData.fourWickets);
-      case "fiveWickets":
-        return asNumber(bowlingData.fiveWickets);
-      case "wickets":
-      default:
-        return asNumber(bowlingData.wickets);
-    }
-  };
-
-  const battingSorted = useMemo(
-    () => {
-      if (activeTab !== "batting") return [];
-      return [...filteredPlayers].sort(
-        (a, b) => battingSortValue(b) - battingSortValue(a),
-      );
-    },
-    [filteredPlayers, filterBy, activeTab],
-  );
-
-  const bowlingSorted = useMemo(
-    () => {
-      if (activeTab !== "bowling") return [];
-      return [...filteredPlayers].sort((a, b) => {
-        if (filterBy === "economy" || filterBy === "average") {
-          return bowlingSortValue(a) - bowlingSortValue(b);
-        }
-        return bowlingSortValue(b) - bowlingSortValue(a);
-      });
-    },
-    [filteredPlayers, filterBy, activeTab],
-  );
-
-  const displayList = activeTab === "batting" ? battingSorted : bowlingSorted;
-
-  function openPlayer(globalIndex) {
-    // find in displayList
-    setActivePlayer(globalIndex);
-  }
-
-  const batting = (player) => player.batting || {};
-  const bowling = (player) => player.bowling || {};
+  const displayList = useMemo(() => {
+    const value = activeTab === "batting" ? battingSortValue : bowlingSortValue;
+    const ascending =
+      activeTab === "bowling" && ["average", "economy"].includes(filterBy);
+    return [...filteredPlayers].sort((a, b) => {
+      const difference = value(a, filterBy) - value(b, filterBy);
+      return ascending ? difference : -difference;
+    });
+  }, [activeTab, filteredPlayers, filterBy]);
 
   return (
     <div
@@ -595,7 +557,11 @@ export default function PlayerProfilesPage() {
       {/* ══ STICKY HEADER ══ */}
       <header className="sticky top-0 z-20 border-b border-white/5 bg-[#0d1117]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-          <Link to="/" aria-label="CricTrack live scores" className="flex items-center gap-2">
+          <Link
+            to="/"
+            aria-label="CricTrack live scores"
+            className="flex items-center gap-2"
+          >
             <img alt="" className="h-7 w-7" src="/ball.svg" />
             <span className="hidden min-[440px]:inline text-sm font-black uppercase tracking-[0.15em] text-white">
               CricTrack

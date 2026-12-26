@@ -21,7 +21,7 @@ export default function VerifyEmailPage() {
   // Redirect if no email passed
   useEffect(() => {
     if (!email) navigate("/register", { replace: true });
-  }, [email]);
+  }, [email, navigate]);
 
   // Countdown for resend button
   useEffect(() => {

@@ -19,6 +19,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci --prefix backend && npm ci --prefix frontend
+      - run: npm run lint --prefix frontend -- --max-warnings=0
       - run: npm run build --prefix frontend
       - name: Start API and test the cricket engine
         env:
@@ -30,5 +31,9 @@ jobs:
       - name: Score a complete match in Chromium
         working-directory: frontend
         run: |
-          npx playwright install --with-deps chromium
+          if command -v google-chrome >/dev/null; then
+            export CHROMIUM_PATH="$(command -v google-chrome)"
+          else
+            npx playwright install --with-deps chromium
+          fi
           npx playwright test

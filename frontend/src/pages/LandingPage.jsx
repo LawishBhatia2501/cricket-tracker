@@ -245,7 +245,7 @@ export default function LandingPage() {
   const { user, isAuthenticated } = useAuth();
   const [scrolled, setScrolled] = useState(false);
   const [emailHovered, setEmailHovered] = useState(false);
-  const [profileImgError, setProfileImgError] = useState(false);
+  const [failedPhoto, setFailedPhoto] = useState(null);
   const [activeGroupName, setActiveGroupName] = useState(
     () => localStorage.getItem("crictrack_active_group_name") || "",
   );
@@ -262,10 +262,6 @@ export default function LandingPage() {
       window.removeEventListener("focus", sync);
     };
   }, []);
-
-  useEffect(() => {
-    setProfileImgError(false);
-  }, [user?.photoUrl]);
 
   const profileInitials =
     (user?.name || "U")
@@ -472,7 +468,7 @@ export default function LandingPage() {
                     e.currentTarget.style.color = "#cbd5e1";
                   }}
                 >
-                  {user?.photoUrl && !profileImgError ? (
+                  {user?.photoUrl && failedPhoto !== user.photoUrl ? (
                     <img
                       src={user.photoUrl}
                       alt={user?.name || "Profile"}
@@ -481,7 +477,7 @@ export default function LandingPage() {
                         height: "100%",
                         objectFit: "cover",
                       }}
-                      onError={() => setProfileImgError(true)}
+                      onError={() => setFailedPhoto(user.photoUrl)}
                     />
                   ) : (
                     <span

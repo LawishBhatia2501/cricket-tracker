@@ -98,13 +98,14 @@ Run the following against a disposable local database with the backend running. 
 
 ```sh
 node --test backend/test/*.test.js
+npm run lint --prefix frontend -- --max-warnings=0
 npm run build --prefix frontend
 cd frontend
 npx playwright install chromium
 npx playwright test
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) runs the production build, feed tests, API checks and a two-innings mobile scoring test against PostgreSQL.
+[GitHub Actions](.github/workflows/ci.yml) checks lint, builds the frontend and tests the feed and scoring API against PostgreSQL. The mobile browser test covers opening wides and no-balls, undo, a reload and a two-innings chase.
 
 ## Production
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import BottomNav from "../components/BottomNav";
 import GroupChip from "../components/GroupChip";
@@ -55,12 +55,12 @@ export default function UserProfilePage() {
     [],
   );
 
-  const loadGroups = async () => {
+  const loadGroups = useCallback(async () => {
     const response = await getMyGroups(token);
     const nextGroups = response.groups || [];
     setGroups(nextGroups);
     return nextGroups;
-  };
+  }, [token]);
 
   useEffect(() => {
     setProfileName(user?.name || "");
@@ -96,7 +96,7 @@ export default function UserProfilePage() {
     return () => {
       isMounted = false;
     };
-  }, [token]);
+  }, [token, loadGroups]);
 
   const handleAvatarSave = async (event) => {
     event.preventDefault();

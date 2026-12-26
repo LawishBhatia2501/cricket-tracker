@@ -1,22 +1,15 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-} from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { AuthContext } from "./AuthContext";
 import { API_BASE_URL } from "../services/api";
 
 const TOKEN_STORAGE_KEY = "crictrack_token";
-const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(
     () => localStorage.getItem(TOKEN_STORAGE_KEY) || "",
   );
-  const [authLoading, setAuthLoading] = useState(
-    () => Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)),
+  const [authLoading, setAuthLoading] = useState(() =>
+    Boolean(localStorage.getItem(TOKEN_STORAGE_KEY)),
   );
   const [user, setUser] = useState(() => {
     try {
@@ -65,8 +58,8 @@ export function AuthProvider({ children }) {
     localStorage.removeItem("crictrack_user");
     localStorage.removeItem("crictrack_active_group");
     localStorage.removeItem("crictrack_active_group_name");
-    for(const key of Object.keys(sessionStorage)) {
-      if(/^(home_|dugout_|umpire_)/.test(key)) sessionStorage.removeItem(key);
+    for (const key of Object.keys(sessionStorage)) {
+      if (/^(home_|dugout_|umpire_)/.test(key)) sessionStorage.removeItem(key);
     }
     setToken("");
     setUser(null);
@@ -141,14 +134,4 @@ export function AuthProvider({ children }) {
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext);
-
-  if (!context) {
-    throw new Error("useAuth must be used inside AuthProvider");
-  }
-
-  return context;
 }

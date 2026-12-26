@@ -618,7 +618,7 @@ function HomePage() {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       if (pollTimer) clearTimeout(pollTimer);
     };
-  }, [activeGroupId, token]);
+  }, [activeGroupId, token, cache]);
 
   useEffect(() => {
     setLiveScores({});

@@ -146,13 +146,9 @@ export default function GroupsPage() {
           return;
         }
 
-        const groupExists = nextGroups.some(
-          (group) => group._id === activeGroupId,
+        setActiveGroupId((current) =>
+          nextGroups.some((group) => group._id === current) ? current : nextGroups[0]._id,
         );
-        if (!groupExists) {
-          const fallbackGroupId = nextGroups[0]._id;
-          setActiveGroupId(fallbackGroupId);
-        }
       } catch (requestError) {
         if (isMounted) {
           setError(requestError.message || "Unable to load groups");

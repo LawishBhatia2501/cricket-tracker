@@ -186,7 +186,6 @@ function MatchCard({
   actionClass,
   onAction,
   onDelete,
-  navigate,
 }) {
   const isLive = match.status === "live" || match.status === "innings";
   const isCompleted = match.status === "completed";
@@ -622,90 +621,53 @@ function UmpireSetupPage() {
   useEffect(() => {
     if (!token) return;
 
-    const cachedGroups = groupsCache.get();
-    if (cachedGroups) {
-      setGroups(cachedGroups);
+    let current = true;
+    const apply = (list) => {
+      setGroups(list);
       setLoadingGroups(false);
-      if (!selectedGroupId && cachedGroups.length > 0) {
-        setSelectedGroupFromContext(
-          cachedGroups[0]._id,
-          cachedGroups[0].name || "",
-        );
+      if (!selectedGroupId && list.length) {
+        setSelectedGroupFromContext(list[0]._id, list[0].name || "");
       }
-
-      getMyGroups(token)
-        .then((r) => {
-          const fresh = r.groups || [];
-          setGroups(fresh);
-          groupsCache.set(fresh);
-        })
-        .catch(() => {});
-      return;
-    }
-
-    setLoadingGroups(true);
-    getMyGroups(token)
-      .then((r) => {
-        const g = r.groups || [];
-        setGroups(g);
-        groupsCache.set(g);
-        if (!selectedGroupId && g.length > 0) {
-          setSelectedGroupFromContext(g[0]._id, g[0].name || "");
-        }
-      })
-      .catch(() => {})
-      .finally(() => setLoadingGroups(false));
-  }, [token]);
-
-  /* ── load group player pool when group changes ── */
-  useEffect(() => {
-    if (!selectedGroupId || !token) {
-      setPlayers([]);
-      return;
-    }
-    setTeam1Players([]);
-    setTeam2Players([]);
-
-    const cachedPlayers = playersCache.get();
-    if (cachedPlayers) {
-      setPlayers(cachedPlayers);
-      getGroupPlayers(selectedGroupId, token)
-        .then((r) => {
-          const fresh = r.players || [];
-          setPlayers(fresh);
-          playersCache.set(fresh);
-        })
-        .catch(() => {});
-      return;
-    }
-
-    getGroupPlayers(selectedGroupId, token)
-      .then((r) => {
-        const fresh = r.players || [];
-        setPlayers(fresh);
-        playersCache.set(fresh);
-      })
-      .catch(() => setPlayers([]));
-  }, [selectedGroupId, token]);
-
-  /* ── load match lists ── */
-  const loadDashboard = async () => {
-    const [upcomingResponse, liveResponse, completedResponse] =
-      await Promise.all([
-        getUpcomingMatches(selectedGroupId, token),
-        getLiveMatches(selectedGroupId, token),
-        getCompletedMatches(selectedGroupId, token),
-      ]);
-    const freshMatches = {
-      upcoming: upcomingResponse.matches || [],
-      live: liveResponse.matches || [],
-      completed: completedResponse.matches || [],
     };
-    setUpcomingMatches(freshMatches.upcoming);
-    setLiveMatches(freshMatches.live);
-    setCompletedMatches(freshMatches.completed);
-    return freshMatches;
-  };
+    const cached = groupsCache.get();
+    if (cached) apply(cached);
+    getMyGroups(token)
+      .then((response) => {
+        if (!current) return;
+        const fresh = response.groups || [];
+        groupsCache.set(fresh);
+        apply(fresh);
+      })
+      .catch((err) => {
+        if (current && !cached) {
+          setLoadingGroups(false);
+          setError(err.message || "Unable to load groups");
+        }
+      });
+    return () => { current = false; };
+  }, [token, selectedGroupId, groupsCache, setSelectedGroupFromContext]);
+
+  useEffect(() => {
+    let current = true;
+    const load = async () => {
+      setTeam1Players([]);
+      setTeam2Players([]);
+      const cached = selectedGroupId && token ? playersCache.get() : null;
+      setPlayers(cached || []);
+      if (!selectedGroupId || !token) return;
+      try {
+        const response = await getGroupPlayers(selectedGroupId, token);
+        if (!current) return;
+        const fresh = response.players || [];
+        playersCache.set(fresh);
+        setPlayers(fresh);
+      } catch (err) {
+        if (current && !cached) setError(err.message || "Unable to load players");
+      }
+    };
+    load();
+    return () => { current = false; };
+  }, [selectedGroupId, token, playersCache]);
 
   const mergeMatchesCache = (partialMatches) => {
     const cachedMatches = matchesCache.get() || {};
@@ -742,46 +704,40 @@ function UmpireSetupPage() {
   };
 
   useEffect(() => {
-    let isMounted = true;
-    const init = async () => {
-      const cachedMatches = matchesCache.get();
-      if (cachedMatches) {
-        if (isMounted) {
-          setUpcomingMatches(cachedMatches.upcoming || []);
-          setLiveMatches(cachedMatches.live || []);
-          setCompletedMatches(cachedMatches.completed || []);
-          setLoading(false);
-        }
-
-        loadDashboard()
-          .then((freshMatches) => {
-            if (isMounted) matchesCache.set(freshMatches);
-          })
-          .catch((requestError) => {
-            if (isMounted)
-              setError(
-                requestError.message || "Unable to load umpire dashboard",
-              );
-          });
-        return;
-      }
-
+    let current = true;
+    const apply = (data) => {
+      setUpcomingMatches(data?.upcoming || []);
+      setLiveMatches(data?.live || []);
+      setCompletedMatches(data?.completed || []);
+    };
+    const load = async () => {
+      const cached = selectedGroupId && token ? matchesCache.get() : null;
+      apply(cached);
+      setLoading(Boolean(!cached && selectedGroupId && token));
+      if (!selectedGroupId || !token) return;
       try {
-        if (isMounted) setLoading(true);
-        const freshMatches = await loadDashboard();
-        if (isMounted) matchesCache.set(freshMatches);
-      } catch (requestError) {
-        if (isMounted)
-          setError(requestError.message || "Unable to load umpire dashboard");
+        const [upcoming, live, completed] = await Promise.all([
+          getUpcomingMatches(selectedGroupId, token),
+          getLiveMatches(selectedGroupId, token),
+          getCompletedMatches(selectedGroupId, token),
+        ]);
+        if (!current) return;
+        const fresh = {
+          upcoming: upcoming.matches || [],
+          live: live.matches || [],
+          completed: completed.matches || [],
+        };
+        matchesCache.set(fresh);
+        apply(fresh);
+      } catch (err) {
+        if (current) setError(err.message || "Unable to load umpire dashboard");
       } finally {
-        if (isMounted) setLoading(false);
+        if (current) setLoading(false);
       }
     };
-    init();
-    return () => {
-      isMounted = false;
-    };
-  }, [selectedGroupId]);
+    load();
+    return () => { current = false; };
+  }, [selectedGroupId, token, matchesCache]);
 
   /* ── original computed (unchanged) ── */
   const playerById = useMemo(() => {
@@ -790,7 +746,7 @@ function UmpireSetupPage() {
       map[player._id] = player;
     });
     return map;
-  }, [players.map(p => p._id).join(",")]);
+  }, [players]);
 
   const unassignedPlayers = players.filter(
     (player) =>
@@ -1420,7 +1376,6 @@ function UmpireSetupPage() {
                   actionClass="bg-[#f97316] text-white hover:bg-orange-500"
                   onAction={() => handleResumeMatch(match)}
                   onDelete={() => openDeleteConfirm(match)}
-                  navigate={navigate}
                 />
               ))}
             </div>
@@ -1440,7 +1395,6 @@ function UmpireSetupPage() {
                   actionClass="bg-[#f97316] text-white hover:bg-orange-500"
                   onAction={() => handleStartMatch(match._id)}
                   onDelete={() => openDeleteConfirm(match)}
-                  navigate={navigate}
                 />
               ))}
             </div>
@@ -1460,7 +1414,6 @@ function UmpireSetupPage() {
                   actionClass="border border-slate-700 bg-slate-800 text-slate-300 hover:bg-slate-700"
                   onAction={() => navigate(`/scoreboard/${match._id}?viewer=1`)}
                   onDelete={() => openDeleteConfirm(match)}
-                  navigate={navigate}
                 />
               ))}
             </div>

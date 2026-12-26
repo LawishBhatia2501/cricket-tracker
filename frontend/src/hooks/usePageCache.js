@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 
 export default function usePageCache(key, maxAgeSeconds = 120) {
   const get = useCallback(() => {
@@ -26,7 +26,9 @@ export default function usePageCache(key, maxAgeSeconds = 120) {
           key,
           JSON.stringify({ data, fetchedAt: Date.now() }),
         );
-      } catch {}
+      } catch {
+        // Storage can be unavailable or full. Keep showing the fetched data.
+      }
     },
     [key],
   );
@@ -35,5 +37,5 @@ export default function usePageCache(key, maxAgeSeconds = 120) {
     sessionStorage.removeItem(key);
   }, [key]);
 
-  return { get, set, clear };
+  return useMemo(() => ({ get, set, clear }), [get, set, clear]);
 }

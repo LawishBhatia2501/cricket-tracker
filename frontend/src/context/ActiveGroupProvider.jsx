@@ -1,15 +1,8 @@
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useState,
-} from "react";
+import { useCallback, useEffect, useState } from "react";
+import { ActiveGroupContext } from "./ActiveGroupContext";
 
 const ACTIVE_GROUP_KEY = "crictrack_active_group";
 const ACTIVE_GROUP_NAME_KEY = "crictrack_active_group_name";
-
-const ActiveGroupContext = createContext(null);
 
 export function ActiveGroupProvider({ children }) {
   const [activeGroupId, setActiveGroupId] = useState(
@@ -44,11 +37,4 @@ export function ActiveGroupProvider({ children }) {
       {children}
     </ActiveGroupContext.Provider>
   );
-}
-
-export function useActiveGroup() {
-  const ctx = useContext(ActiveGroupContext);
-  if (!ctx)
-    throw new Error("useActiveGroup must be used inside ActiveGroupProvider");
-  return ctx;
 }

@@ -1,3 +1,4 @@
+import { currentOver, isValidBall } from "../utils/currentOver";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
@@ -25,37 +26,6 @@ function calcOvers(b) {
 }
 function calcEcon(r, b) {
   return b === 0 ? "—" : (r / (b / 6)).toFixed(1);
-}
-
-function getBallLabel(ball) {
-  if (ball.isWicket) return "W";
-  if (ball.extraType === "wide")
-    return ball.extraRuns > 1 ? `Wd+${ball.extraRuns - 1}` : "Wd";
-  if (ball.extraType === "no-ball")
-    return ball.runsOffBat > 0 ? `Nb+${ball.runsOffBat}` : "Nb";
-  if (ball.extraType === "bye") return `B${ball.extraRuns || 0}`;
-  if (ball.extraType === "leg-bye") return `LB${ball.extraRuns || 0}`;
-  const runs = ball.runsOffBat ?? ball.runs ?? 0;
-  return runs === 0 ? "0" : String(runs);
-}
-
-function isValidBall(ball) {
-  if (typeof ball?.isValidBall === "boolean") return ball.isValidBall;
-  return ball.extraType !== "wide" && ball.extraType !== "no-ball";
-}
-
-function buildCurrentOver(timeline = []) {
-  if (!timeline.length) return [];
-  let cur = [],
-    valid = 0;
-  for (const ball of timeline) {
-    cur.push({ label: getBallLabel(ball), ball });
-    if (isValidBall(ball)) {
-      valid++;
-      if (valid % 6 === 0) cur = [];
-    }
-  }
-  return cur;
 }
 
 function getBatterStat(match, name) {
@@ -214,16 +184,17 @@ function ModalBtn({ onClick, disabled, label, variant = "primary" }) {
 
 export default function UmpireScorerPage() {
   const { matchId } = useParams();
+  return <MatchScorer key={matchId} matchId={matchId} />;
+}
+
+function MatchScorer({ matchId }) {
   const { token } = useAuth();
   const navigate = useNavigate();
   const socketRef = useRef(null);
   const matchRef = useRef(null);
   const redirectedRef = useRef(false);
   const prevBallsBowledRef = useRef(null);
-  const lastOversSummaryRef = useRef([]);
   const overBreakOpenRef = useRef(false);
-  const prevOverBreakOpenRef = useRef(null);
-  const benchReplacementInProgressRef = useRef(false);
   const isDeliveryInFlight = useRef(false);
   const isUndoInFlight = useRef(false);
 
@@ -243,7 +214,6 @@ export default function UmpireScorerPage() {
   const [dismissedBatter, setDismissedBatter] = useState("");
   const [bowlerSheetOpen, setBowlerSheetOpen] = useState(false);
   const [selectedBowler, setSelectedBowler] = useState("");
-  const [batterSheetOpen, setBatterSheetOpen] = useState(false);
   const [selectedNewBatter, setSelectedNewBatter] = useState("");
   const [showSecondInningsModal, setShowSecondInningsModal] = useState(false);
   const [secondInningsStriker, setSecondInningsStriker] = useState("");
@@ -259,10 +229,6 @@ export default function UmpireScorerPage() {
   useEffect(() => {
     overBreakOpenRef.current = overBreakOpen;
   }, [overBreakOpen]);
-
-  useEffect(() => {
-    setFullTimeline([]);
-  }, [matchId]);
 
   useEffect(() => {
     // RISK: over break drawer already handles bowler selection after
@@ -324,10 +290,13 @@ export default function UmpireScorerPage() {
         });
       }
 
-      if (data.overBreakPending) setOverBreakOpen(true);
+      if (data.overBreakPending) {
+        setManageTeamsMidOver(false);
+        setOverBreakOpen(true);
+      }
+      if (m.nextBatterFor !== matchRef.current?.nextBatterFor) setSelectedNewBatter("");
       if (m.status === "innings_complete") {
         setInningsBreakOpen(true);
-        setBatterSheetOpen(false);
         setSelectedNewBatter("");
         setBowlerSheetOpen(false);
         // RISK: innings break drawer handles this now
@@ -356,7 +325,6 @@ export default function UmpireScorerPage() {
       matchRef.current = m;
       isDeliveryInFlight.current = false;
       isUndoInFlight.current = false;
-      benchReplacementInProgressRef.current = false;
       // Close bench sheet on any matchState — server is source of truth
       // If undo was called, bench state is invalidated
       setBenchSheetOpen(false);
@@ -383,6 +351,7 @@ export default function UmpireScorerPage() {
 
     const handleOverBreakStarted = (data) => {
       if (data.matchId !== matchId) return;
+      setManageTeamsMidOver(false);
       setOverBreakOpen(true);
     };
 
@@ -420,7 +389,6 @@ export default function UmpireScorerPage() {
     });
 
     socket.on("innings_complete", () => {
-      setBatterSheetOpen(false);
       setSelectedNewBatter("");
       setBowlerSheetOpen(false);
       // Do NOT set showSecondInningsModal — innings break drawer handles openers now
@@ -429,7 +397,7 @@ export default function UmpireScorerPage() {
       setSecondInningsBowler("");
     });
 
-    socket.on("match_completed", (data) => {
+    socket.on("match_completed", () => {
       // Immediate redirect — scoreboard has full match summary
       // RISK: redirectedRef prevents double navigate if both
       // match_completed and matchState fire simultaneously
@@ -471,50 +439,9 @@ export default function UmpireScorerPage() {
     };
   }, [matchId, navigate, token]);
 
-  useEffect(() => {
-    if (overBreakOpen && manageTeamsMidOver) {
-      setManageTeamsMidOver(false);
-    }
-  }, [overBreakOpen, manageTeamsMidOver]);
-
-  useEffect(() => {
-    // RISK: suppress auto-open during bench replacement flow
-    // bench flow handles replacement itself in one action
-    if (benchReplacementInProgressRef.current) return;
-    // RISK: if over break is open, it handles batter selection
-    if (overBreakOpen) return;
-    // RISK: innings break handles opener selection
-    // do not open batter sheet during innings break
-    if (inningsBreakOpen) return;
-
-    if (
-      match?.nextBatterFor === "striker" ||
-      match?.nextBatterFor === "nonStriker"
-    ) {
-      setBatterSheetOpen(true);
-      setSelectedNewBatter("");
-    } else {
-      setBatterSheetOpen(false);
-    }
-  }, [match?.nextBatterFor, overBreakOpen, inningsBreakOpen]);
-
-  useEffect(() => {
-    const prevOverBreakOpen = prevOverBreakOpenRef.current;
-    const overBreakJustClosed =
-      prevOverBreakOpen === true && overBreakOpen === false;
-
-    if (
-      overBreakJustClosed &&
-      !benchReplacementInProgressRef.current &&
-      !inningsBreakOpen &&
-      (match?.nextBatterFor === "striker" ||
-        match?.nextBatterFor === "nonStriker")
-    ) {
-      // Batter sheet opening is handled by the primary nextBatterFor effect.
-    }
-
-    prevOverBreakOpenRef.current = overBreakOpen;
-  }, [overBreakOpen, match?.nextBatterFor, inningsBreakOpen]);
+  const batterSheetOpen =
+    !overBreakOpen && !inningsBreakOpen && !benchSheetOpen &&
+    (match?.nextBatterFor === "striker" || match?.nextBatterFor === "nonStriker");
 
   useEffect(() => {
     if (!match?.groupId || !token) return;
@@ -696,7 +623,7 @@ export default function UmpireScorerPage() {
     (match?.team2Players || []).forEach(collectPhoto);
 
     return map;
-  }, [match?.ballsBowled, match?.inningsNumber, match?.wickets]);
+  }, [match]);
 
   const availableReplacements = useMemo(() => {
     if (!match?.playerStats) return [];
@@ -713,69 +640,10 @@ export default function UmpireScorerPage() {
       seen.add(p.name);
       return true;
     });
-  }, [match?.ballsBowled, match?.wickets, match?.inningsNumber]);
+  }, [match]);
 
-  // These derived values are safe before early returns
-  // because they handle null match gracefully
-  // NEVER fall back to match.timeline — it causes flicker
-  // fullTimeline is the only source of truth for over display
-  const timelineForOvers = fullTimeline;
-
-  const oversSummary = useMemo(() => {
-    // RISK: return previous value if fullTimeline temporarily empty
-    if (!timelineForOvers.length) return [];
-    const overs = [];
-    let cur = [],
-      curBowlers = [],
-      valid = 0;
-    for (const ball of timelineForOvers) {
-      cur.push(ball);
-      if (ball?.bowler) curBowlers.push(ball.bowler);
-      const isV =
-        !ball.extraType ||
-        ball.extraType === "none" ||
-        ball.extraType === "bye" ||
-        ball.extraType === "leg-bye";
-      if (isV) {
-        valid++;
-        if (valid % 6 === 0) {
-          overs.push({ balls: [...cur], bowlers: [...curBowlers] });
-          cur = [];
-          curBowlers = [];
-        }
-      }
-    }
-    // Always push current partial over — even if empty
-    overs.push({ balls: [...cur], bowlers: [...curBowlers] });
-    return overs;
-  }, [fullTimeline]);
-
-  // RISK: use ref to persist last known good value
-  if (oversSummary.length > 0) {
-    lastOversSummaryRef.current = oversSummary;
-  }
-  const stableOversSummary =
-    oversSummary.length > 0 ? oversSummary : lastOversSummaryRef.current;
-
-  // RISK: when ballsBowled % 6 === 0, an over just
-  // completed — show empty circles for new over
-  // Only show last over's balls when we are MID-over
-  const ballsInCurrentOver = (match?.ballsBowled ?? 0) % 6;
-
-  const currentOverDeliveries = (() => {
-    if (ballsInCurrentOver === 0) {
-      // Over boundary — new over not started yet
-      // Show empty circles
-      return [];
-    }
-    // Mid-over — show current partial over balls
-    // Last entry in stableOversSummary is current partial over
-    return stableOversSummary.length > 0
-      ? stableOversSummary[stableOversSummary.length - 1].balls
-      : [];
-  })();
-
-  const currentOverAllDeliveries = currentOverDeliveries;
+  const ballsBowled = match?.ballsBowled ?? 0;
+  const currentOverAllDeliveries = currentOver(fullTimeline, ballsBowled);
 
   const currentBowlerStats = (match?.playerStats || []).find(
     (p) => p.name === match?.currentBowler,
@@ -805,7 +673,6 @@ export default function UmpireScorerPage() {
   const nonStriker = match.nonStriker ?? match.currentNonStriker ?? null;
   const totalRuns = match.totalRuns ?? 0;
   const wickets = match.wickets ?? 0;
-  const ballsBowled = match.ballsBowled ?? 0;
   const oversBowled = Math.floor(ballsBowled / 6);
   const ballsInOver = ballsBowled % 6;
   const runRate =
@@ -841,11 +708,6 @@ export default function UmpireScorerPage() {
     matchEndStatus.isMatchOver || match.status === "completed";
 
   const isOverBreak = overBreakOpen;
-  const midOver =
-    !isOverBreak &&
-    match?.status === "live" &&
-    (match?.ballsBowled ?? 0) % 6 !== 0;
-
   /* run button label for wide mode */
   function runLabel(r) {
     if (extraType === "wide") return r === 0 ? "Wd" : `+${r}`;
@@ -1100,7 +962,6 @@ export default function UmpireScorerPage() {
               batter: selectedNewBatter,
             });
             setSelectedNewBatter("");
-            setBatterSheetOpen(false);
           }}
           className="mt-4 w-full rounded-xl bg-[#f97316] py-3 text-sm font-black uppercase tracking-widest text-white disabled:opacity-40 disabled:cursor-not-allowed hover:bg-orange-500 transition-all"
         >
@@ -1139,7 +1000,6 @@ export default function UmpireScorerPage() {
               type="button"
               onClick={() => {
                 socketRef.current?.emit("complete_match", { matchId });
-                setBatterSheetOpen(false);
               }}
               className="mt-2 w-full rounded-xl border border-white/10 bg-white/5 py-3 text-sm font-black uppercase tracking-widest text-slate-300 hover:border-white/20 transition-all"
             >
@@ -1366,14 +1226,10 @@ export default function UmpireScorerPage() {
         </div>
 
         {/* Current over chips */}
-        <div className="mt-2 flex items-center gap-1.5 overflow-x-auto">
+        <div role="group" aria-label="Current over" className="mt-2 flex items-center gap-1.5 overflow-x-auto">
           <span className="text-[10px] font-black uppercase tracking-wider text-slate-700 shrink-0 mr-1">
             OV{" "}
-            {ballsInCurrentOver === 0
-              ? Math.floor((match?.ballsBowled ?? 0) / 6) + 1
-              : stableOversSummary.length > 0
-                ? stableOversSummary.length
-                : 1}
+            {Math.floor(ballsBowled / 6) + 1}
           </span>
           {currentOverAllDeliveries.map((ball, i) => {
             const isWide = ball.extraType === "wide";
@@ -1417,7 +1273,7 @@ export default function UmpireScorerPage() {
 
           {/* Empty placeholder circles */}
           {Array.from({
-            length: Math.max(0, 6 - currentOverAllDeliveries.length),
+            length: 6 - (ballsBowled % 6),
           }).map((_, i) => (
             <span
               key={`empty-${i}`}
@@ -1713,9 +1569,6 @@ export default function UmpireScorerPage() {
                         badgeColor={p.isBenched ? "text-amber-400" : undefined}
                         onClick={() => {
                           if (!batterBeingBenched || !p.name) return;
-
-                          // Set flag before emit
-                          benchReplacementInProgressRef.current = true;
 
                           // Single atomic event - no race condition
                           socketRef.current?.emit("benchAndReplace", {

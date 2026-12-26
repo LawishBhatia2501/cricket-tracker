@@ -34,6 +34,35 @@ test("mobile scorer can start, reload, select the chase lineup and finish", asyn
     expect(body.success).toBe(true);
     return body.events.find((e) => e.name === "matchState").data;
   };
+  const over = page.getByLabel("Current over", { exact: true });
+  for (const [type, label] of [
+    ["Wide", "Wd"],
+    ["No Ball", "Nb"],
+  ]) {
+    await page.getByRole("button", { name: type, exact: true }).click();
+    await ball(label);
+    await expect(page.getByText("1/0", { exact: true })).toBeVisible();
+    await expect(over.getByText(label, { exact: true })).toBeVisible();
+    await expect(over.locator("span:empty")).toHaveCount(6);
+    await page.getByRole("button", { name: /Undo last ball/i }).click();
+    await expect(page.getByText("0/0", { exact: true }).first()).toBeVisible();
+    await expect(over.getByText(label, { exact: true })).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: /Wicket$/i }).click();
+  await page
+    .locator("select")
+    .filter({ hasText: "How out?" })
+    .selectOption("bowled");
+  await page
+    .locator("select")
+    .filter({ hasText: "Batter out?" })
+    .selectOption("Alex");
+  await ball(0);
+  await page.getByText("Cam", { exact: true }).last().click();
+  await page.getByRole("button", { name: "Send to Crease" }).click();
+  await expect(page.getByText(/Cam \*/).first()).toBeVisible();
+  await page.getByRole("button", { name: /Undo last ball/i }).click();
+  await expect(page.getByText(/Alex \*/).first()).toBeVisible();
   await ball(4);
   await expect(page.getByText("4/0", { exact: true })).toBeVisible();
   await page.reload();
@@ -73,5 +102,15 @@ test("mobile scorer can start, reload, select the chase lineup and finish", asyn
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
   ).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: /Bowling/ }).click();
+  await expect(page.getByRole("combobox")).toHaveValue("wickets");
+  await page.getByRole("combobox").selectOption("economy");
+  await page.getByRole("button", { name: /Batting/ }).click();
+  await expect(page.getByRole("combobox")).toHaveValue("runs");
+  await page.goto("/umpire");
+  await expect(
+    page.getByPlaceholder("Player name", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Dev", { exact: true }).first()).toBeVisible();
   expect(failures).toEqual([]);
 });

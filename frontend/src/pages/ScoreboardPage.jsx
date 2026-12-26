@@ -1,3 +1,4 @@
+import { currentOver, isValidBall } from "../utils/currentOver";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Link,
@@ -15,29 +16,11 @@ import { checkMatchEnd } from "../utils/matchResult";
 /* ─── helpers ─────────────────────────────────────────────────────────────── */
 
 function getBallLabel(ball) {
-  if (ball.extraType === "wide") return "Wd";
   if (ball.isWicket) return "W";
+  if (ball.extraType === "wide") return "Wd";
+  if (ball.extraType === "no-ball") return "Nb";
   const runs = Number(ball.runsOffBat || 0) + Number(ball.extraRuns || 0);
   return runs === 0 ? "•" : String(runs);
-}
-
-function isValidBall(ball) {
-  if (typeof ball?.isValidBall === "boolean") return ball.isValidBall;
-  return ball.extraType !== "wide" && ball.extraType !== "no-ball";
-}
-
-function buildCurrentOver(timeline = []) {
-  if (!timeline.length) return [];
-  let cur = [],
-    valid = 0;
-  for (const ball of timeline) {
-    cur.push(getBallLabel(ball));
-    if (isValidBall(ball)) {
-      valid++;
-      if (valid % 6 === 0) cur = [];
-    }
-  }
-  return cur;
 }
 
 function getMostCommonValue(values = []) {
@@ -138,13 +121,6 @@ function getDismissal(player, striker, nonStriker) {
   }
   const dt = player.batting?.dismissalType || "";
   return dt ? dt.charAt(0).toUpperCase() + dt.slice(1) : "Out";
-}
-
-function firstInningsDismissalText(player) {
-  const dismissal = String(
-    player?.batting?.dismissalType ?? player?.dismissal ?? "dismissed",
-  ).trim();
-  return dismissal || "dismissed";
 }
 
 function buildBattingRows(match) {
@@ -317,6 +293,8 @@ function TabBar({ tabs, active, onChange }) {
   );
 }
 
+const EMPTY_ROWS = [];
+
 function MatchSummaryView({ match, fullTimeline = [] }) {
   const navigate = useNavigate();
   const [summaryTab, setSummaryTab] = useState("first-innings");
@@ -330,8 +308,8 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
   }, [match?.playerStats]);
 
   const firstInnings = match?.firstInningsSummary || (match?.targetScore ? {...match.innings1, totalRuns:match.firstInningsScore} : null);
-  const innings1BattingRows = match?.innings1?.battingRows || [];
-  const innings1BowlingRows = match?.innings1?.bowlingRows || [];
+  const innings1BattingRows = match?.innings1?.battingRows ?? EMPTY_ROWS;
+  const innings1BowlingRows = match?.innings1?.bowlingRows ?? EMPTY_ROWS;
   const innings1Team = match?.innings1?.battingTeam ?? match?.team1Name ?? "";
   // Innings 2 batting team = opposite of innings 1 batting team
   const innings2BattingTeam =
@@ -373,9 +351,9 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
   const innings2BowlingTeam = innings1Team;
 
   // Each side has its own figures, including a separate entry for a joker.
-  const innings2BowlingRows = (match?.playerStats || [])
+  const innings2BowlingRows = useMemo(() => (match?.playerStats || [])
     .filter(p => p.team === innings2BowlingTeam && p.didBowl && (p.bowling.balls || p.bowling.runs || p.bowling.wickets))
-    .map(p => ({ name:p.name, isJoker:p.isJoker, ...p.bowling }));
+    .map(p => ({ name:p.name, isJoker:p.isJoker, ...p.bowling })), [match?.playerStats, innings2BowlingTeam]);
   const innings1Score = match?.innings1?.score ?? match?.firstInningsScore ?? 0;
   const innings1Wickets = match?.innings1?.wickets ?? 0;
   const innings1Overs = match?.innings1?.overs ?? 0;
@@ -385,7 +363,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
     { key: "top-performers", label: "Top Performers" },
   ];
 
-  function calcMOTMScore(player, allPlayers) {
+  function calcMOTMScore(player) {
     const runs = Number(player?.batting?.runs ?? 0);
     const balls = Number(player?.batting?.balls ?? 0);
     const fours = Number(player?.batting?.fours ?? 0);
@@ -420,18 +398,10 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
   }
 
   const getBatRuns = (row) => Number(row?.batting?.runs ?? row?.runs ?? 0);
-  const getBatBalls = (row) => Number(row?.batting?.balls ?? row?.balls ?? 0);
-  const getBatFours = (row) =>
-    Number(row?.batting?.fours ?? row?.fours ?? row?.batting?.boundaries4 ?? 0);
-  const getBatSixes = (row) =>
-    Number(row?.batting?.sixes ?? row?.sixes ?? row?.batting?.boundaries6 ?? 0);
-
   const getBowlBalls = (row) =>
     Number(
       row?._balls ?? row?.bowling?.balls ?? row?.balls ?? row?.ballsBowled ?? 0,
     );
-  const getBowlMaidens = (row) =>
-    Number(row?._maidens ?? row?.bowling?.maidens ?? row?.maidens ?? 0);
   const getBowlRuns = (row) =>
     Number(
       row?._runs ??
@@ -463,7 +433,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
         ball: null,
         dismissal: row.dismissal,
       }));
-  }, [match, fullTimeline]);
+  }, [match?.innings1?.battingRows]);
 
   const secondInningsWicketEvents = useMemo(() => {
     let runningScore = 0;
@@ -484,20 +454,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
       }
     }
     return events;
-  }, [match, fullTimeline]);
-
-  const firstInningsTopScorer = useMemo(() => {
-    const firstInningsScorecardBatting = [...innings1BattingRows];
-    return [...firstInningsScorecardBatting].sort(
-      (a, b) => getBatRuns(b) - getBatRuns(a),
-    )[0];
-  }, [match, fullTimeline]);
-  const firstInningsBestBowler = useMemo(() => {
-    const firstInningsScorecardBowling = [...innings1BowlingRows];
-    return [...firstInningsScorecardBowling].sort(
-      (a, b) => getBowlWickets(b) - getBowlWickets(a),
-    )[0];
-  }, [match, fullTimeline]);
+  }, [fullTimeline]);
 
   const firstInningsBatters = useMemo(
     () =>
@@ -508,7 +465,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
             Number(a?.batting?.runs ?? a?.runs ?? 0),
         )
         .slice(0, 2),
-    [match, fullTimeline],
+    [innings1BattingRows],
   );
   const firstInningsTopBowler = useMemo(
     () =>
@@ -517,7 +474,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
           Number(b?._wickets ?? b?.bowling?.wickets ?? b?.wickets ?? 0) -
           Number(a?._wickets ?? a?.bowling?.wickets ?? a?.wickets ?? 0),
       )[0],
-    [match, fullTimeline],
+    [innings1BowlingRows],
   );
 
   const secondInningsBatters = useMemo(() => {
@@ -534,7 +491,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
         (a, b) => Number(b?.batting?.runs ?? 0) - Number(a?.batting?.runs ?? 0),
       )
       .slice(0, 2);
-  }, [match, fullTimeline]);
+  }, [match]);
   const secondInningsTopBowler = useMemo(() => {
     const seenStb = new Set();
     return [...(match?.playerStats || [])]
@@ -549,7 +506,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
         (a, b) =>
           Number(b?.bowling?.wickets ?? 0) - Number(a?.bowling?.wickets ?? 0),
       )[0];
-  }, [match, fullTimeline]);
+  }, [match]);
 
   const firstInningsRuns = Number(innings1Score ?? 0);
   const firstInningsWickets = Number(innings1Wickets ?? 0);
@@ -629,15 +586,15 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
         }
         return acc;
       }, []),
-    [match, fullTimeline],
+    [match?.playerStats, firstInnings?.battingRows],
   );
 
   const motmPlayer = useMemo(
     () =>
       [...allMatchPlayers]
-        .map((p) => ({ ...p, motmScore: calcMOTMScore(p, allMatchPlayers) }))
+        .map((p) => ({ ...p, motmScore: calcMOTMScore(p) }))
         .sort((a, b) => b.motmScore - a.motmScore)[0],
-    [match, fullTimeline],
+    [allMatchPlayers],
   );
 
   // Top scorer across both innings from playerStats (has batting for 2nd innings)
@@ -650,7 +607,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
           (a, b) =>
             Number(b?.batting?.runs ?? 0) - Number(a?.batting?.runs ?? 0),
         )[0],
-    [match, fullTimeline],
+    [allMatchPlayers],
   );
 
   const bowlingMap = useMemo(() => {
@@ -662,7 +619,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
       totals.balls+=getBowlBalls(row);
     }
     return map;
-  }, [match, fullTimeline]);
+  }, [innings1BowlingRows, innings2BowlingRows]);
 
   // Top wicket taker — combine both innings
   const allBowlers = useMemo(() => Object.values(bowlingMap), [bowlingMap]);
@@ -671,7 +628,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
       [...allBowlers].sort(
         (a, b) => b.wickets - a.wickets || a.runs - b.runs,
       )[0],
-    [match, fullTimeline],
+    [allBowlers],
   );
 
   // Best economy — minimum 1 over (6 balls), lower threshold for short format
@@ -681,7 +638,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
         .filter((p) => p.balls >= 6)
         .map((p) => ({ ...p, econ: p.balls > 0 ? p.runs / (p.balls / 6) : 99 }))
         .sort((a, b) => a.econ - b.econ)[0],
-    [match, fullTimeline],
+    [allBowlers],
   );
 
   // Best strike rate — minimum 4 balls faced (short format friendly)
@@ -695,7 +652,7 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
           return { ...p, sr: b > 0 ? (r / b) * 100 : 0 };
         })
         .sort((a, b) => b.sr - a.sr)[0],
-    [match, fullTimeline],
+    [allMatchPlayers],
   );
 
   return (
@@ -1327,11 +1284,14 @@ function MatchSummaryView({ match, fullTimeline = [] }) {
 
 function ScoreboardPage() {
   const { matchId } = useParams();
+  return <MatchBoard key={matchId} matchId={matchId} />;
+}
+
+function MatchBoard({ matchId }) {
   const { token } = useAuth();
   const [searchParams] = useSearchParams();
   const socketRef = useRef(null);
   const lastMatchUpdateRef = useRef(null);
-  const lastCurrentOverRef = useRef([]);
 
   const [match, setMatch] = useState(null);
   const [fullTimeline, setFullTimeline] = useState([]);
@@ -1386,7 +1346,7 @@ function ScoreboardPage() {
     (match?.team2Players || []).forEach(collectPhoto);
 
     return map;
-  }, [match?.ballsBowled, match?.inningsNumber, match?.wickets]);
+  }, [match?.playerStats, match?.team1Players, match?.team2Players]);
 
   const jokerNames = useMemo(() => {
     const names = new Set();
@@ -1394,16 +1354,12 @@ function ScoreboardPage() {
       .filter((p) => p.isJoker)
       .forEach((p) => names.add(p.name));
     return names;
-  }, [match?.ballsBowled, match?.inningsNumber]);
+  }, [match?.playerStats]);
 
   const bowlingRows = useMemo(
     () => buildBowlingRows(match, fullTimeline),
-    [match?.ballsBowled, match?.inningsNumber, fullTimeline?.length],
+    [match, fullTimeline],
   );
-
-  useEffect(() => {
-    setFullTimeline([]);
-  }, [matchId]);
 
   useEffect(() => {
     if (!matchId) return;
@@ -1423,6 +1379,8 @@ function ScoreboardPage() {
       ) {
         lastMatchUpdateRef.current = updatedMatch.updatedAt;
         setMatch(updatedMatch);
+      } else {
+        return;
       }
       if (updatedMatch.ballsBowled !== undefined) {
         setFullTimeline((prev) => {
@@ -1576,23 +1534,13 @@ function ScoreboardPage() {
     );
 
   /* ── computed values ── */
-  // RISK: match.timeline is only last 12 balls — flickers
-  // Use fullTimeline which persists across matchState updates
-  const stableTimeline =
-    fullTimeline.length > 0 ? fullTimeline : match.timeline || [];
-  const currentOver = buildCurrentOver(stableTimeline);
-  if (currentOver.length > 0) {
-    lastCurrentOverRef.current = currentOver;
-  }
-  const stableCurrentOver =
-    currentOver.length > 0 ? currentOver : lastCurrentOverRef.current;
-
   const timelineForHistory =
     fullTimeline.length > 0 ? fullTimeline : match.timeline || [];
   const oversSummary = buildOversSummary(timelineForHistory);
   const fallOfWickets = buildFallOfWickets(timelineForHistory);
   const battingRows = buildBattingRows(match);
   const ballsBowled = match.ballsBowled || 0;
+  const overLabels = currentOver(timelineForHistory, ballsBowled).map(getBallLabel);
   const oversBowled = Math.floor(ballsBowled / 6);
   const ballsInOver = ballsBowled % 6;
   const runRate =
@@ -1978,7 +1926,7 @@ function ScoreboardPage() {
               Over {oversBowled + 1}:
             </span>
             <div className="flex items-center gap-1.5">
-              {stableCurrentOver.map((label, i) => (
+              {overLabels.map((label, i) => (
                 <BallChip key={i} label={label} />
               ))}
             </div>

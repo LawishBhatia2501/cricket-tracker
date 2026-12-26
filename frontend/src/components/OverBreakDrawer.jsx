@@ -223,17 +223,6 @@ export default function OverBreakDrawer({
     teams: false,
   };
 
-  const quickOvers = [
-    ...new Set([
-      oversFloor,
-      oversFloor + 1,
-      oversFloor + 2,
-      oversFloor + 5,
-      oversFloor + 10,
-      oversFloor + 15,
-    ]),
-  ];
-
   return (
     <BottomSheet
       isOpen={isOpen}
